@@ -22,5 +22,7 @@ class ActionDefinition:
     estimated_db_round_trips: int
     idempotent: bool
     retry_safe: bool
-    execution_enabled: bool  # Always False in Milestone 2
+    execution_enabled: bool
     supported_views: tuple[str, ...]
+    timeout_seconds: float = 10.0
+    verification_strategy: str = "schema_and_tenant_invariants"

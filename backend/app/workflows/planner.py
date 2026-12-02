@@ -218,6 +218,11 @@ class DeterministicWorkflowPlanner:
                         else {}
                     ),
                     **({"limit": intent.ranking_limit} if intent.ranking_limit else {}),
+                    **(
+                        {"sort_by": "amount_cents", "sort_order": "desc"}
+                        if intent.ranking_metric == RankingMetric.AMOUNT
+                        else {}
+                    ),
                 }
                 steps.append(
                     self._make_step(

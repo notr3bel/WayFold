@@ -25,6 +25,7 @@ class Report(Base, TimestampMixin):
             "report_type IN ('revenue_summary', 'transaction_ledger', 'gateway_health')",
             name="valid_report_type",
         ),
+        UniqueConstraint("organization_id", "idempotency_key", name="uq_reports_org_idempotency"),
         Index("ix_reports_org_created", "organization_id", "created_at"),
     )
 
@@ -39,6 +40,8 @@ class Report(Base, TimestampMixin):
         ForeignKey("profiles.id", ondelete="SET NULL"),
         nullable=True,
     )
+    workflow_run_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     report_type: Mapped[str] = mapped_column(String(40), nullable=False)
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -47,14 +50,17 @@ class Report(Base, TimestampMixin):
 
 
 class WorkflowRun(Base, TimestampMixin):
-    """Persisted workflow plan and (Milestone 3+) execution run."""
+    """Persisted workflow plan and execution run."""
 
     __tablename__ = "workflow_runs"
     __table_args__ = (
         UniqueConstraint("id", "organization_id", name="uq_workflow_runs_id_org"),
+        UniqueConstraint(
+            "organization_id", "idempotency_key", name="uq_workflow_runs_org_idempotency"
+        ),
         CheckConstraint(
             "status IN ('planned', 'awaiting_approval', 'running', "
-            "'completed', 'failed', 'cancelled', 'expired')",
+            "'completed', 'partially_completed', 'failed', 'cancelled', 'expired')",
             name="valid_workflow_status",
         ),
         Index("ix_workflow_runs_org_created", "organization_id", "created_at"),
@@ -80,6 +86,8 @@ class WorkflowRun(Base, TimestampMixin):
     intent_text: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="planned")
     plan_version: Mapped[str] = mapped_column(String(20), nullable=False, default="1.0")
+    plan_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     risk_level: Mapped[str] = mapped_column(String(20), nullable=False, default="low")
     action_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     planning_latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -87,6 +95,25 @@ class WorkflowRun(Base, TimestampMixin):
     token_usage_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     plan_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     result_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Milestone 3 Execution, Verification & Approval persistence
+    execution_attempt_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    execution_duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verification_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    results_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    approved_by: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("profiles.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approval_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    approval_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
     steps: Mapped[list["WorkflowStep"]] = relationship(
         back_populates="workflow_run",
@@ -97,7 +124,7 @@ class WorkflowRun(Base, TimestampMixin):
 
 
 class WorkflowStep(Base, TimestampMixin):
-    """Persisted workflow step definition and (Milestone 3+) execution state."""
+    """Persisted workflow step definition and execution state."""
 
     __tablename__ = "workflow_steps"
     __table_args__ = (
@@ -108,6 +135,10 @@ class WorkflowStep(Base, TimestampMixin):
             ondelete="CASCADE",
         ),
         CheckConstraint("step_index >= 0", name="non_negative_step_index"),
+        CheckConstraint(
+            "status IN ('pending', 'running', 'succeeded', 'failed', 'skipped', 'cancelled')",
+            name="valid_workflow_step_status",
+        ),
         Index("ix_workflow_steps_org_run", "organization_id", "workflow_run_id"),
     )
 
@@ -126,6 +157,13 @@ class WorkflowStep(Base, TimestampMixin):
     depends_on_json: Mapped[list | None] = mapped_column(JSON, nullable=True)
     input_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     output_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    verification_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    verification_notes_json: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     workflow_run: Mapped["WorkflowRun"] = relationship(
         back_populates="steps",

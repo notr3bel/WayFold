@@ -43,7 +43,7 @@ class IntentCompiler:
 
         # Deterministic fail-closed check before calling external AI
         matched_unsupported = [
-            "Sensitive mutations, arbitrary SQL, credential disclosure, and permission changes are unsupported in Milestone 2."
+            "Sensitive mutations, arbitrary SQL, credential disclosure, and permission changes are outside Wayfold's supported capabilities."
             for pat in DISALLOWED_OBJECTIVE_PATTERNS
             if pat.search(cleaned)
         ]

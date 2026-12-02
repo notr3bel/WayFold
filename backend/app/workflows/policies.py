@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from app.core.security import CurrentContext, OrgRole
+from app.core.security import CurrentContext
 from app.schemas.workflow import WorkflowStepPlan
 from app.workflows.registry import ActionRegistry
 
@@ -37,7 +37,7 @@ class PolicyEngine:
                     f"Role '{ctx.role.value}' is not permitted to plan '{action.name}' ({action.action_id})."
                 )
 
-            if not action.is_read_only and ctx.role == OrgRole.VIEWER:
+            if not action.is_read_only:
                 requires_approval = True
 
         # Deduplicate while preserving deterministic order

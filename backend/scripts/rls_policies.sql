@@ -338,6 +338,9 @@ BEGIN
         EXECUTE 'DROP POLICY IF EXISTS "Runtime tenant insert workflow_steps" ON public.workflow_steps';
         EXECUTE 'CREATE POLICY "Runtime tenant insert workflow_steps" ON public.workflow_steps FOR INSERT TO wayfold_runtime WITH CHECK (organization_id = public.effective_organization_id() AND organization_id IN (SELECT public.effective_user_organization_ids()))';
 
+        EXECUTE 'DROP POLICY IF EXISTS "Runtime tenant update workflow_steps" ON public.workflow_steps';
+        EXECUTE 'CREATE POLICY "Runtime tenant update workflow_steps" ON public.workflow_steps FOR UPDATE TO wayfold_runtime USING (organization_id = public.effective_organization_id() AND organization_id IN (SELECT public.effective_user_organization_ids())) WITH CHECK (organization_id = public.effective_organization_id() AND organization_id IN (SELECT public.effective_user_organization_ids()))';
+
         -- Audit logs (read + insert only; UPDATE/DELETE denied at table grant level)
         EXECUTE 'DROP POLICY IF EXISTS "Runtime tenant read audit_logs" ON public.audit_logs';
         EXECUTE 'CREATE POLICY "Runtime tenant read audit_logs" ON public.audit_logs FOR SELECT TO wayfold_runtime USING (organization_id = public.effective_organization_id() AND organization_id IN (SELECT public.effective_user_organization_ids()))';

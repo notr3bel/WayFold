@@ -17,7 +17,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=2,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("transactions_table",),
     ),
     ActionDefinition(
@@ -32,7 +32,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("transaction_drawer",),
     ),
     ActionDefinition(
@@ -47,7 +47,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("failure_breakdown",),
     ),
     ActionDefinition(
@@ -62,7 +62,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("gateway_table",),
     ),
     ActionDefinition(
@@ -77,7 +77,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("customers_table",),
     ),
     ActionDefinition(
@@ -92,7 +92,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=2,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("customers_table",),
     ),
     ActionDefinition(
@@ -107,7 +107,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=2,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("customer_drawer",),
     ),
     ActionDefinition(
@@ -122,7 +122,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("customer_activity",),
     ),
     ActionDefinition(
@@ -137,7 +137,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=2,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("products_table",),
     ),
     ActionDefinition(
@@ -152,7 +152,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("product_ranking_chart",),
     ),
     ActionDefinition(
@@ -167,7 +167,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("product_comparison_table",),
     ),
     ActionDefinition(
@@ -182,7 +182,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("kpi_cards",),
     ),
     ActionDefinition(
@@ -197,7 +197,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("revenue_chart",),
     ),
     ActionDefinition(
@@ -212,7 +212,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=2,
         idempotent=False,
         retry_safe=False,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("report_snapshot_card",),
     ),
     ActionDefinition(
@@ -227,7 +227,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=1,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("csv_download",),
     ),
     ActionDefinition(
@@ -242,7 +242,7 @@ _DEFAULT_ACTIONS: tuple[ActionDefinition, ...] = (
         estimated_db_round_trips=0,
         idempotent=True,
         retry_safe=True,
-        execution_enabled=False,
+        execution_enabled=True,
         supported_views=("adaptive_workspace",),
     ),
 )

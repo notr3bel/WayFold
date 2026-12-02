@@ -1,7 +1,11 @@
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
+from app.core.config import get_settings
 from app.core.security import CurrentContext, OrgRole
+from app.db.base import utc_now
+from app.execution.integrity import compute_plan_digest
 from app.models.operations import AuditLog, WorkflowRun, WorkflowStep
 from app.models.organization import Profile
 from app.schemas.workflow import WorkflowPlanDetail
@@ -29,6 +33,7 @@ class WorkflowRepository:
                 "output_tokens": plan.diagnostics.output_tokens,
             }
 
+        settings = get_settings()
         run = WorkflowRun(
             id=plan.workflow_id,
             organization_id=ctx.organization_id,
@@ -36,6 +41,9 @@ class WorkflowRepository:
             intent_text=plan.objective,
             status=plan.status,
             plan_version=plan.plan_version,
+            plan_digest=compute_plan_digest(plan),
+            expires_at=utc_now() + timedelta(hours=settings.PLAN_TTL_HOURS),
+            approval_status="pending" if plan.requires_approval else "not_required",
             risk_level=plan.risk_level,
             action_count=len(plan.steps),
             planning_latency_ms=plan.diagnostics.total_latency_ms,

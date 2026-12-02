@@ -73,7 +73,37 @@ GRANT INSERT ON
     public.audit_logs
 TO wayfold_runtime;
 
-GRANT UPDATE (status, updated_at) ON public.workflow_runs TO wayfold_runtime;
+GRANT UPDATE (
+    status,
+    execution_attempt_id,
+    idempotency_key,
+    started_at,
+    completed_at,
+    execution_duration_ms,
+    error_code,
+    error_message,
+    verification_status,
+    result_summary,
+    results_json,
+    approved_by,
+    approved_at,
+    approval_status,
+    approval_note,
+    updated_at
+) ON public.workflow_runs TO wayfold_runtime;
+
+GRANT UPDATE (
+    status,
+    output_json,
+    started_at,
+    completed_at,
+    duration_ms,
+    verification_status,
+    verification_notes_json,
+    error_code,
+    error_message,
+    updated_at
+) ON public.workflow_steps TO wayfold_runtime;
 
 -- Helper functions required by RLS policies
 GRANT EXECUTE ON FUNCTION

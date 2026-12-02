@@ -12,10 +12,21 @@ WorkflowStatus = Literal[
     "awaiting_approval",
     "running",
     "completed",
+    "partially_completed",
     "failed",
     "cancelled",
     "expired",
 ]
+StepStatus = Literal[
+    "pending",
+    "running",
+    "succeeded",
+    "failed",
+    "skipped",
+    "cancelled",
+]
+VerificationStatus = Literal["passed", "partial", "failed", "skipped"]
+ApprovalStatus = Literal["not_required", "pending", "approved", "rejected"]
 
 
 class ActionDefinitionSchema(BaseModel):
@@ -78,6 +89,7 @@ class WorkflowPlanDetail(BaseModel):
     risk_level: RiskLevel
     permission_outcome: Literal["allowed", "denied"]
     requires_approval: bool
+    approval_status: ApprovalStatus | None = None
     steps: list[WorkflowStepPlan]
     parallel_groups: list[list[str]]
     cost_estimate: WorkflowCostEstimate
@@ -115,4 +127,75 @@ class WorkflowListItem(BaseModel):
 class WorkflowCancelResponse(BaseModel):
     id: UUID
     status: WorkflowStatus
+    message: str
+
+
+class ExecuteWorkflowRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idempotency_key: str | None = Field(default=None, max_length=128)
+
+
+class ApproveWorkflowRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan_digest: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class RejectWorkflowRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class WorkflowStepExecutionResult(BaseModel):
+    step_key: str
+    step_index: int
+    action_id: str
+    action_name: str
+    status: StepStatus
+    risk_level: RiskLevel
+    is_read_only: bool
+    depends_on: list[str] = Field(default_factory=list)
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    duration_ms: int | None = None
+    verification_status: VerificationStatus | None = None
+    verification_notes: list[str] = Field(default_factory=list)
+    error_code: str | None = None
+    error_message: str | None = None
+    output_artifact: dict[str, Any] | None = None
+
+
+class WorkflowExecutionResponse(BaseModel):
+    workflow_id: UUID
+    objective: str
+    status: WorkflowStatus
+    plan_version: str
+    plan_digest: str | None = None
+    risk_level: RiskLevel
+    requires_approval: bool
+    approval_status: ApprovalStatus | None = None
+    approved_by: UUID | None = None
+    approved_at: datetime | None = None
+    execution_attempt_id: UUID | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    execution_duration_ms: int | None = None
+    verification_status: VerificationStatus | None = None
+    result_summary: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    steps: list[WorkflowStepExecutionResult] = Field(default_factory=list)
+    workspace_contract: dict[str, Any] | None = None
+
+
+class WorkflowApprovalResponse(BaseModel):
+    workflow_id: UUID
+    status: WorkflowStatus
+    approval_status: ApprovalStatus
+    approved_by: UUID | None = None
+    approved_at: datetime | None = None
+    plan_digest: str | None = None
     message: str

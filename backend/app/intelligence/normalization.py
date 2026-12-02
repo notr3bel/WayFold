@@ -141,7 +141,7 @@ class IntentNormalizer:
     ) -> NormalizationResult:
         if compiled.intent_type == IntentType.UNSUPPORTED or compiled.unsupported_capabilities:
             caps = compiled.unsupported_capabilities or [
-                "Requested operation is not supported in Milestone 2."
+                "Requested operation is outside Wayfold's supported capabilities."
             ]
             return NormalizationResult(
                 status="unsupported",

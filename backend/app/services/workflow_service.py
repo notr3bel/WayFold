@@ -50,7 +50,9 @@ class WorkflowService:
         if run.plan_json is None:
             raise NotFoundError("Workflow plan")
         detail = WorkflowPlanDetail.model_validate(run.plan_json)
-        return detail.model_copy(update={"status": run.status})
+        return detail.model_copy(
+            update={"status": run.status, "approval_status": run.approval_status}
+        )
 
     async def cancel_workflow(
         self,

@@ -172,7 +172,7 @@ class IntentService:
             return IntentPlanResponse(
                 outcome="unsupported",
                 message=(
-                    "This objective requests capabilities that are not supported in Milestone 2."
+                    "This objective requests actions outside Wayfold's supported capabilities."
                 ),
                 unsupported_capabilities=norm.unsupported_capabilities or [],
             )
@@ -244,6 +244,6 @@ class IntentService:
         )
         return IntentPlanResponse(
             outcome="planned",
-            message="Workflow plan compiled, validated, and persisted. Execution is disabled in Milestone 2.",
+            message="Workflow plan compiled, validated, and persisted. Ready for execution.",
             plan=plan,
         )

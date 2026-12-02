@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     WORKFLOW_MAX_EDGES: int = Field(default=32, ge=1, le=100)
     WORKFLOW_DEFAULT_TIMEZONE: str = Field(default="UTC")
 
+    # Workflow Execution Engine (Milestone 3)
+    EXECUTION_MAX_CONCURRENCY: int = Field(default=3, ge=1, le=10)
+    ACTION_TIMEOUT_SECONDS: float = Field(default=10.0, ge=1.0, le=60.0)
+    WORKFLOW_EXECUTION_TIMEOUT_SECONDS: float = Field(default=30.0, ge=5.0, le=120.0)
+    PLAN_TTL_HOURS: int = Field(default=24, ge=1, le=168)
+
     @field_validator("SUPABASE_URL")
     @classmethod
     def normalize_supabase_url(cls, v: str) -> str:
