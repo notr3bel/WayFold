@@ -29,9 +29,10 @@ const authPort = 54322;
 const backendURL = process.env.E2E_BACKEND_URL || `http://127.0.0.1:${backendPort}`;
 
 const backendPython =
-  process.platform === "win32"
+  process.env.E2E_PYTHON ||
+  (process.platform === "win32"
     ? path.resolve(__dirname, "../backend/.venv/Scripts/python.exe")
-    : "python";
+    : "python");
 
 export default defineConfig({
   testDir: "./e2e/specs",
