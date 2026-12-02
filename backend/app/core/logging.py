@@ -1,3 +1,4 @@
+import importlib.util
 import logging
 import sys
 from typing import Any
@@ -45,10 +46,11 @@ def configure_logging(log_level: str = "INFO", json_logs: bool = True) -> None:
         structlog.processors.format_exc_info,
     ]
 
+    use_colors = sys.platform != "win32" or importlib.util.find_spec("colorama") is not None
     renderer: Any = (
         structlog.processors.JSONRenderer()
         if json_logs
-        else structlog.dev.ConsoleRenderer(colors=True)
+        else structlog.dev.ConsoleRenderer(colors=use_colors)
     )
 
     structlog.configure(
