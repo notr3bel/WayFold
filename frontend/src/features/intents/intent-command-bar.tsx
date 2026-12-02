@@ -1,0 +1,315 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  Command,
+  HelpCircle,
+  Loader2,
+  ShieldAlert,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
+import { intentsApi } from "@/services/intents";
+import type { IntentPlanResponse } from "@/types/intent";
+
+const MAX_OBJECTIVE_LENGTH = 500;
+
+const EXAMPLE_OBJECTIVES = [
+  "Investigate failed transactions over the last seven days and identify affected customers.",
+  "Compare the top three products by revenue over the last 30 days.",
+  "Compare payment gateway success rates this month.",
+  "Generate a revenue report for the previous calendar month.",
+  "Show the highest-value failed transactions over the last seven days.",
+];
+
+export function IntentCommandBar() {
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const [objective, setObjective] = useState("");
+  const [isPlanning, setIsPlanning] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [result, setResult] = useState<IntentPlanResponse | null>(null);
+  const [showExamples, setShowExamples] = useState(true);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  async function submitPlan(text: string) {
+    const cleaned = text.trim();
+    if (cleaned.length < 3) {
+      setErrorMsg("Enter an objective of at least 3 characters.");
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsPlanning(true);
+    setErrorMsg(null);
+    try {
+      const response = await intentsApi.plan(cleaned, controller.signal);
+      if (controller.signal.aborted) return;
+      setResult(response);
+      if (response.outcome === "planned") {
+        setShowExamples(false);
+        queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      }
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setErrorMsg(err instanceof Error ? err.message : "Failed to plan workflow.");
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsPlanning(false);
+      }
+    }
+  }
+
+  async function handleClarify(token: string, value: string) {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsPlanning(true);
+    setErrorMsg(null);
+    try {
+      const response = await intentsApi.clarify(token, value, controller.signal);
+      if (controller.signal.aborted) return;
+      setResult(response);
+      if (response.outcome === "planned") {
+        setShowExamples(false);
+        queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      }
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setErrorMsg(err instanceof Error ? err.message : "Clarification failed.");
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsPlanning(false);
+      }
+    }
+  }
+
+  function handleClear() {
+    abortRef.current?.abort();
+    setObjective("");
+    setErrorMsg(null);
+    setResult(null);
+    setIsPlanning(false);
+    inputRef.current?.focus();
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="border-[#DDE2DC] bg-white">
+        <CardContent className="p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitPlan(objective);
+            }}
+            className="flex flex-col gap-3 sm:flex-row sm:items-center"
+          >
+            <div className="relative flex-1">
+              <Command
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#173E43]"
+                aria-hidden="true"
+              />
+              <Input
+                ref={inputRef}
+                value={objective}
+                maxLength={MAX_OBJECTIVE_LENGTH}
+                onChange={(e) => {
+                  setObjective(e.target.value);
+                  if (errorMsg) setErrorMsg(null);
+                }}
+                aria-label="Intent command bar"
+                placeholder="What would you like to accomplish? (Ctrl+K)"
+                className="h-10 pl-9 pr-20"
+              />
+              <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
+                {objective ? (
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    aria-label="Clear objective"
+                    className="rounded-[4px] p-1 text-[#65736F] hover:bg-[#F5F4EF] hover:text-[#243337]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+                <span className="font-mono text-[10px] text-[#65736F]">
+                  {objective.length}/{MAX_OBJECTIVE_LENGTH}
+                </span>
+              </div>
+            </div>
+            <Button
+              type="submit"
+              variant="primary"
+              className="h-10 shrink-0"
+              disabled={isPlanning || objective.trim().length < 3}
+            >
+              {isPlanning ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Planning...
+                </>
+              ) : (
+                "Plan Workflow"
+              )}
+            </Button>
+          </form>
+
+          {/* Example Objectives */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowExamples((prev) => !prev)}
+              className="text-[11px] font-medium text-[#173E43] hover:underline"
+            >
+              {showExamples ? "Examples:" : "Show example objectives"}
+            </button>
+            {showExamples
+              ? EXAMPLE_OBJECTIVES.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => {
+                      setObjective(ex);
+                      setErrorMsg(null);
+                      inputRef.current?.focus();
+                    }}
+                    className="rounded-[6px] border border-[#DDE2DC] bg-[#F5F4EF] px-2 py-0.5 text-left text-[11px] text-[#243337] hover:border-[#39777D] hover:bg-[#E6EFED]"
+                  >
+                    {ex}
+                  </button>
+                ))
+              : null}
+          </div>
+
+          {errorMsg ? (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3 py-2 text-xs text-[#B63E3E]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {/* Discriminated Outcome Rendering */}
+      {result?.outcome === "clarification_required" && result.clarification ? (
+        <Card className="border-[#326D91]/35 bg-white">
+          <CardContent className="p-5">
+            <div className="flex items-start gap-3">
+              <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#326D91]" />
+              <div className="flex-1">
+                <h3 className="font-heading text-sm font-semibold text-[#243337]">
+                  Clarification Required
+                </h3>
+                <p className="mt-1 text-sm text-[#243337]">{result.clarification.question}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {result.clarification.choices.map((choice) => (
+                    <Button
+                      key={choice.value}
+                      variant="secondary"
+                      size="sm"
+                      disabled={isPlanning}
+                      onClick={() =>
+                        void handleClarify(
+                          result.clarification!.clarification_token,
+                          choice.value
+                        )
+                      }
+                    >
+                      <span>{choice.label}</span>
+                      {choice.description ? (
+                        <span className="font-mono text-[10px] text-[#65736F]">
+                          ({choice.description})
+                        </span>
+                      ) : null}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {result?.outcome === "unsupported" ? (
+        <Card className="border-[#9A681C]/35 bg-white">
+          <CardContent className="p-5">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#9A681C]" />
+              <div>
+                <h3 className="font-heading text-sm font-semibold text-[#243337]">
+                  Unsupported Objective
+                </h3>
+                <p className="mt-1 text-sm text-[#65736F]">{result.message}</p>
+                {result.unsupported_capabilities.length > 0 ? (
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#243337]">
+                    {result.unsupported_capabilities.map((cap) => (
+                      <li key={cap}>{cap}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {result?.outcome === "denied" ? (
+        <div className="space-y-4">
+          <Card className="border-[#B63E3E]/40 bg-white">
+            <CardContent className="p-5">
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#B63E3E]" />
+                <div>
+                  <h3 className="font-heading text-sm font-semibold text-[#B63E3E]">
+                    Permission Denied
+                  </h3>
+                  <p className="mt-1 text-sm text-[#243337]">{result.message}</p>
+                  {result.denied_reasons.length > 0 ? (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#B63E3E]">
+                      {result.denied_reasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          {result.plan ? <WorkflowPlanPreview plan={result.plan} /> : null}
+        </div>
+      ) : null}
+
+      {result?.outcome === "planned" && result.plan ? (
+        <WorkflowPlanPreview plan={result.plan} />
+      ) : null}
+    </div>
+  );
+}

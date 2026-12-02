@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  --wf-bg: #F5F4EF;
+  --wf-surface: #FFFFFF;
+  --wf-primary: #173E43;
+  --wf-primary-hover: #245359;
+  --wf-secondary: #39777D;
+  --wf-accent: #C36C48;
+  --wf-text: #243337;
+  --wf-text-muted: #65736F;
+  --wf-border: #DDE2DC;
+  --wf-selected: #E6EFED;
+  --wf-success: #287451;
+  --wf-warning: #9A681C;
+  --wf-error: #B63E3E;
+  --wf-info: #326D91;
+}
+
+@theme inline {
+  --color-background: var(--wf-bg);
+  --color-surface: var(--wf-surface);
+  --color-primary: var(--wf-primary);
+  --color-primary-hover: var(--wf-primary-hover);
+  --color-secondary: var(--wf-secondary);
+  --color-accent: var(--wf-accent);
+  --color-foreground: var(--wf-text);
+  --color-muted: var(--wf-text-muted);
+  --color-border: var(--wf-border);
+  --color-selected: var(--wf-selected);
+  --color-success: var(--wf-success);
+  --color-warning: var(--wf-warning);
+  --color-error: var(--wf-error);
+  --color-info: var(--wf-info);
+
+  --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-heading: var(--font-manrope), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), monospace;
+}
+
+* {
+  border-color: var(--wf-border);
+}
+
+html,
+body {
+  background-color: var(--wf-bg);
+  color: var(--wf-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+}
+
+/* Accessible visible focus rings */
+:focus-visible {
+  outline: 2px solid var(--wf-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
