@@ -15,6 +15,8 @@ os.environ["SUPABASE_URL"] = "https://example.supabase.co"
 os.environ["SUPABASE_JWT_SECRET"] = "test-secret-minimum-32-characters-long-for-hs256"
 os.environ["SUPABASE_JWT_ALLOWED_ALGORITHMS"] = '["HS256"]'
 os.environ["CORS_ORIGINS"] = '["http://localhost:3000"]'
+if os.getenv("RUN_LIVE_GEMINI_TESTS") != "1":
+    os.environ["GEMINI_API_KEY"] = ""
 
 from app.core.config import get_settings
 from app.db.base import Base

@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.intelligence.errors import ProviderUnavailableError
 from app.intelligence.normalization import IntentNormalizer, NormalizationResult
 from app.intelligence.provider import IntentProvider, ProviderCompileResult
 from app.schemas.intent import CompiledIntent, IntentType
@@ -29,7 +30,7 @@ class CompilationOutput:
 class IntentCompiler:
     """Coordinates deterministic pre-checks, AI semantic compilation, and normalization."""
 
-    def __init__(self, provider: IntentProvider, normalizer: IntentNormalizer) -> None:
+    def __init__(self, provider: IntentProvider | None, normalizer: IntentNormalizer) -> None:
         self.provider = provider
         self.normalizer = normalizer
 
@@ -54,6 +55,9 @@ class IntentCompiler:
                 ),
                 provider_result=None,
             )
+
+        if self.provider is None:
+            raise ProviderUnavailableError("Gemini API key is not configured.")
 
         provider_result = await self.provider.compile_intent(cleaned)
         norm = await self.normalizer.normalize(provider_result.intent, organization_id)

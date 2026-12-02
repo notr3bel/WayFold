@@ -5,7 +5,6 @@ from app.core.config import Settings, get_settings
 from app.core.security import CurrentContext
 from app.db.session import get_db_session
 from app.intelligence.compiler import IntentCompiler
-from app.intelligence.errors import ProviderUnavailableError
 from app.intelligence.gemini_provider import GeminiIntentProvider
 from app.intelligence.normalization import IntentNormalizer
 from app.intelligence.provider import IntentProvider
@@ -40,9 +39,9 @@ def _cached_gemini_provider(
     )
 
 
-def get_intent_provider(settings: Settings = Depends(get_settings)) -> IntentProvider:
+def get_intent_provider(settings: Settings = Depends(get_settings)) -> IntentProvider | None:
     if not settings.GEMINI_API_KEY:
-        raise ProviderUnavailableError("Gemini API key is not configured.")
+        return None
     return _cached_gemini_provider(
         api_key=settings.GEMINI_API_KEY,
         model=settings.GEMINI_MODEL,
@@ -55,7 +54,7 @@ def get_intent_provider(settings: Settings = Depends(get_settings)) -> IntentPro
 
 def _get_intent_service(
     session: AsyncSession = Depends(get_db_session),
-    provider: IntentProvider = Depends(get_intent_provider),
+    provider: IntentProvider | None = Depends(get_intent_provider),
     settings: Settings = Depends(get_settings),
 ) -> IntentService:
     compiler = IntentCompiler(provider=provider, normalizer=IntentNormalizer(session))

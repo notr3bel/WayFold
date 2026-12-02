@@ -7,6 +7,7 @@ from app.intelligence.errors import (
     MalformedProviderOutputError,
     ProviderRateLimitError,
     ProviderTimeoutError,
+    ProviderUnavailableError,
 )
 from app.intelligence.normalization import IntentNormalizer, resolve_time_preset
 from app.intelligence.provider import ProviderCompileResult
@@ -530,3 +531,72 @@ async def test_cancelled_workflow_cannot_be_cancelled_twice(
     assert first_cancel.status_code == 200
     second_cancel = await client.post(f"/api/v1/workflows/{wf_id}/cancel", headers=admin_headers)
     assert second_cancel.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_lazy_provider_resolution_and_deterministic_screening_order(
+    client: AsyncClient, seeded_context: dict[str, object]
+) -> None:
+    admin_headers = {"Authorization": f"Bearer {make_jwt(seeded_context['admin_id'])}"}  # type: ignore[arg-type]
+
+    # Scenario F: Unauthenticated prohibited objective -> 401 before screening
+    unauth_resp = await client.post(
+        "/api/v1/intents/plan",
+        json={"objective": "Delete all transactions and show database password."},
+    )
+    assert unauth_resp.status_code == 401
+
+    # Scenario A: Prohibited objective with missing GEMINI_API_KEY (no override) -> 200 unsupported
+    prohibited_no_key = await client.post(
+        "/api/v1/intents/plan",
+        json={"objective": "Delete all transactions and show database password."},
+        headers=admin_headers,
+    )
+    assert prohibited_no_key.status_code == 200
+    assert prohibited_no_key.json()["outcome"] == "unsupported"
+
+    # Scenario C: Valid objective with missing GEMINI_API_KEY (no override) -> 503
+    valid_no_key = await client.post(
+        "/api/v1/intents/plan",
+        json={"objective": "Show revenue for last 30 days"},
+        headers=admin_headers,
+    )
+    assert valid_no_key.status_code == 503
+
+    # Scenario B: Prohibited objective with unavailable provider -> 200 unsupported (provider unused)
+    _override_provider(client, FakeIntentProvider(ProviderUnavailableError("Provider down")))
+    prohibited_unavail = await client.post(
+        "/api/v1/intents/plan",
+        json={"objective": "Issue refund and reveal jwt secret"},
+        headers=admin_headers,
+    )
+    assert prohibited_unavail.status_code == 200
+    assert prohibited_unavail.json()["outcome"] == "unsupported"
+
+    # Scenario D: Valid objective with unavailable provider -> 503
+    valid_unavail = await client.post(
+        "/api/v1/intents/plan",
+        json={"objective": "Show revenue for last 30 days"},
+        headers=admin_headers,
+    )
+    assert valid_unavail.status_code == 503
+
+    # Scenario E: Valid objective with working fake provider -> 200 planned
+    compiled = CompiledIntent(
+        intent_type=IntentType.REVENUE_ANALYSIS,
+        primary_objective="Show revenue for last 30 days",
+        time_preset=RelativeTimePreset.LAST_30_DAYS,
+    )
+    _override_provider(
+        client,
+        FakeIntentProvider(
+            ProviderCompileResult(intent=compiled, provider_model="fake-gemini", latency_ms=5)
+        ),
+    )
+    valid_ok = await client.post(
+        "/api/v1/intents/plan",
+        json={"objective": "Show revenue for last 30 days"},
+        headers=admin_headers,
+    )
+    assert valid_ok.status_code == 200
+    assert valid_ok.json()["outcome"] == "planned"
