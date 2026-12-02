@@ -1,8 +1,12 @@
-import { apiFetch } from "@/services/api-client";
+import { API_BASE, ApiError, apiFetch, getAccessToken } from "@/services/api-client";
 import type { PaginatedResponse } from "@/types/api";
 import type {
+  AdaptiveWorkspaceResponse,
   IntentPlanResponse,
+  WorkflowApprovalResponse,
   WorkflowCancelResponse,
+  WorkflowExecutionEvent,
+  WorkflowExecutionResponse,
   WorkflowListItem,
   WorkflowPlanDetail,
 } from "@/types/intent";
@@ -35,4 +39,107 @@ export const intentsApi = {
     apiFetch<WorkflowCancelResponse>(`/workflows/${id}/cancel`, {
       method: "POST",
     }),
+
+  approveWorkflow: (id: string, note?: string) =>
+    apiFetch<WorkflowApprovalResponse>(`/workflows/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ note: note ?? null }),
+    }),
+
+  rejectWorkflow: (id: string, reason?: string) =>
+    apiFetch<WorkflowApprovalResponse>(`/workflows/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason ?? null }),
+    }),
+
+  executeWorkflow: (id: string, idempotency_key?: string) =>
+    apiFetch<WorkflowExecutionResponse>(`/workflows/${id}/execute`, {
+      method: "POST",
+      body: JSON.stringify({ idempotency_key: idempotency_key ?? null }),
+    }),
+
+  getWorkflowExecution: (id: string) =>
+    apiFetch<WorkflowExecutionResponse>(`/workflows/${id}/execution`),
+
+  getWorkflowResults: (id: string) =>
+    apiFetch<WorkflowExecutionResponse>(`/workflows/${id}/results`),
+
+  getWorkflowWorkspace: (id: string) =>
+    apiFetch<AdaptiveWorkspaceResponse>(`/workflows/${id}/workspace`),
+
+  streamExecuteWorkflow: async (
+    id: string,
+    options: {
+      idempotency_key?: string;
+      onEvent: (event: WorkflowExecutionEvent) => void;
+      signal?: AbortSignal;
+    }
+  ): Promise<WorkflowExecutionResponse | null> => {
+    const token = await getAccessToken();
+    const response = await fetch(`${API_BASE}/api/v1/workflows/${id}/execute/stream`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ idempotency_key: options.idempotency_key ?? null }),
+      signal: options.signal,
+    });
+
+    if (!response.ok) {
+      throw new ApiError(
+        `Execution stream failed (${response.status})`,
+        response.status,
+        "stream_error"
+      );
+    }
+    if (!response.body) {
+      return null;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const seenSeq = new Set<number>();
+    let finalExecution: WorkflowExecutionResponse | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
+      for (const frame of frames) {
+        const dataLines = frame
+          .split("\n")
+          .filter((l) => l.startsWith("data:"))
+          .map((l) => l.slice(5).trim());
+        if (dataLines.length === 0) continue;
+        try {
+          const parsed = JSON.parse(dataLines.join("\n")) as WorkflowExecutionEvent;
+          if (typeof parsed.sequence === "number" && seenSeq.has(parsed.sequence)) {
+            continue;
+          }
+          if (typeof parsed.sequence === "number") {
+            seenSeq.add(parsed.sequence);
+          }
+          if (parsed.event_type === "workflow.error") {
+            throw new ApiError(
+              parsed.error_message ?? "Workflow execution failed.",
+              409,
+              parsed.error_code ?? "EXECUTION_ERROR"
+            );
+          }
+          options.onEvent(parsed);
+          if (parsed.execution) {
+            finalExecution = parsed.execution;
+          }
+        } catch (err) {
+          if (err instanceof ApiError) throw err;
+        }
+      }
+    }
+    return finalExecution;
+  },
 };

@@ -20,6 +20,9 @@ class ActionExecutionContext:
     parameters: Mapping[str, Any]
     upstream_artifacts: Mapping[str, BaseModel]
     correlation_id: str | None = None
+    objective: str = ""
+    intent_type: str = ""
+    time_label: str = ""
 
 
 def parse_iso_datetime(value: Any, *, default: datetime | None = None) -> datetime:

@@ -310,7 +310,7 @@ export function OverviewView() {
                           {alert.severity}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#65736F]">{alert.description}</p>
+                      <p className="mt-1 text-xs text-[#243337]">{alert.description}</p>
                     </div>
                   );
                 })
@@ -342,7 +342,7 @@ export function OverviewView() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} aria-label="Recent transactions table">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#DDE2DC] bg-[#F5F4EF]/70 text-xs font-semibold uppercase tracking-wide text-[#65736F]">

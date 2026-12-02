@@ -199,3 +199,21 @@ class WorkflowApprovalResponse(BaseModel):
     approved_at: datetime | None = None
     plan_digest: str | None = None
     message: str
+
+
+class AdaptiveWorkspaceResponse(BaseModel):
+    workflow_id: UUID
+    status: WorkflowStatus
+    objective: str
+    normalized_time_window: str
+    authoritative_role: OrgRole
+    risk_level: RiskLevel
+    requires_approval: bool
+    approval_status: ApprovalStatus | None = None
+    verification_status: VerificationStatus | None = None
+    planning_latency_ms: int | None = None
+    execution_duration_ms: int | None = None
+    workspace: dict[str, Any]
+    artifacts: dict[str, dict[str, Any]]
+    plan: WorkflowPlanDetail
+    execution: WorkflowExecutionResponse

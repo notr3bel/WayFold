@@ -15,7 +15,7 @@ export default function AuditTrailPage() {
       <EmptyState
         badge="APPLICATION AUDIT RECORDS"
         title="Audit Trail Viewer"
-        description="Application audit records for workflow planning lifecycle events (workflow.plan_created, workflow.plan_denied, workflow.plan_cancelled) are recorded in PostgreSQL. A dedicated Audit Trail filter view will be expanded in Milestone 3."
+        description="Application audit records for workflow planning and execution lifecycle events are recorded in PostgreSQL."
       />
     </div>
   );

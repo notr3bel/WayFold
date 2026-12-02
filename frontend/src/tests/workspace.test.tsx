@@ -1,13 +1,21 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextRequest } from "next/server";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OverviewView } from "@/components/dashboard/overview-view";
 import { LoginForm } from "@/features/auth/login-form";
 import { IntentCommandBar } from "@/features/intents/intent-command-bar";
+import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { WorkflowsView } from "@/features/intents/workflows-view";
+import { AdaptiveWorkspaceView } from "@/features/workspace/adaptive-workspace-view";
+import {
+  WorkspaceSectionRenderer,
+  renderWorkspaceSection,
+  validateTrustedExportUrl,
+} from "@/features/workspace/component-registry";
+import * as apiClient from "@/services/api-client";
 import { ReportsView } from "@/features/reports/reports-view";
 import { updateSession } from "@/lib/supabase/middleware";
 import { intentsApi } from "@/services/intents";
@@ -223,7 +231,7 @@ describe("IntentCommandBar & WorkflowPlanPreview", () => {
     expect(
       await screen.findByText(/execution stages — topological waves/i)
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /execute \(milestone 3\)/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /execute workflow/i })).toBeEnabled();
     expect(screen.getByRole("button", { name: /show example objectives/i })).toBeInTheDocument();
 
     // Switch to accessible Ordered List fallback & toggle Raw JSON
@@ -360,5 +368,476 @@ describe("Protected navigation middleware", () => {
     const res = await updateSession(req);
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/login?redirectTo=%2Ftransactions");
+  });
+});
+
+describe("WorkflowPlanPreview execution", () => {
+  it("executes a planned workflow and displays verified results", async () => {
+    vi.restoreAllMocks();
+    const execSpy = vi.spyOn(intentsApi, "executeWorkflow").mockResolvedValue({
+      workflow_id: SAMPLE_PLAN_RESPONSE.plan!.workflow_id,
+      objective: SAMPLE_PLAN_RESPONSE.plan!.objective,
+      status: "completed",
+      plan_version: "1.0",
+      plan_digest: "abc123",
+      risk_level: "medium",
+      requires_approval: false,
+      approval_status: "not_required",
+      approved_by: null,
+      approved_at: null,
+      execution_attempt_id: "44444444-4444-4444-4444-444444444444",
+      started_at: "2026-12-01T00:00:00Z",
+      completed_at: "2026-12-01T00:00:01Z",
+      execution_duration_ms: 42,
+      verification_status: "passed",
+      result_summary: "1/1 action(s) succeeded in 42ms (verification: passed).",
+      error_code: null,
+      error_message: null,
+      workspace_contract: null,
+      steps: [
+        {
+          step_key: "b0_query_failed_tx",
+          step_index: 0,
+          action_id: "query_transactions",
+          action_name: "Query Transactions",
+          status: "succeeded",
+          risk_level: "low",
+          is_read_only: true,
+          depends_on: [],
+          started_at: "2026-12-01T00:00:00Z",
+          completed_at: "2026-12-01T00:00:01Z",
+          duration_ms: 15,
+          verification_status: "passed",
+          verification_notes: ["Filter invariants verified."],
+          error_code: null,
+          error_message: null,
+          output_artifact: {
+            artifact_type: "transaction_set",
+            total_matching: 1,
+            returned_count: 1,
+            total_amount_cents: 25000,
+            records: [
+              {
+                id: "55555555-5555-5555-5555-555555555555",
+                reference: "TX-FAIL-0",
+                customer_id: "66666666-6666-6666-6666-666666666666",
+                customer_name: "Acme Retail",
+                status: "failed",
+                amount_cents: 25000,
+                currency: "USD",
+                payment_method: "card",
+                payment_gateway: "PayPulse",
+                occurred_at: "2026-12-01T00:00:00Z",
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    renderWithQuery(<WorkflowPlanPreview plan={SAMPLE_PLAN_RESPONSE.plan!} />);
+    const btn = screen.getByRole("button", { name: /execute workflow/i });
+    fireEvent.click(btn);
+
+    expect(await screen.findByText(/execution results/i)).toBeInTheDocument();
+    expect(screen.getByText(/TX-FAIL-0/)).toBeInTheDocument();
+    expect(execSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AdaptiveWorkspaceView & ComponentRegistry", () => {
+  it("renders unknown component types safely without crashing", () => {
+    render(
+      <>
+        {renderWorkspaceSection({
+          section: {
+            component_id: "sec_unknown",
+            component_type: "untrusted_widget",
+            title: "Unknown Section",
+            source_artifact: "missing",
+            source_step_key: "missing",
+            priority: 1,
+            layout_span: "full",
+          },
+          artifact: undefined,
+        })}
+      </>
+    );
+    expect(screen.getByText(/unsupported workspace component type/i)).toBeInTheDocument();
+  });
+
+  it("restores adaptive investigation workspace, toggles inspector, and triggers follow-up", async () => {
+    vi.restoreAllMocks();
+    vi.spyOn(intentsApi, "getWorkflowWorkspace").mockResolvedValue({
+      workflow_id: SAMPLE_PLAN_RESPONSE.plan!.workflow_id,
+      status: "completed",
+      objective: "Investigate failed transactions over the last 7 days",
+      normalized_time_window: "Last 7 days",
+      authoritative_role: "ADMIN",
+      risk_level: "medium",
+      requires_approval: false,
+      approval_status: "not_required",
+      verification_status: "passed",
+      planning_latency_ms: 12,
+      execution_duration_ms: 85,
+      workspace: {
+        schema_version: "2.0",
+        artifact_type: "workspace_layout",
+        workspace_id: "ws-1",
+        workflow_run_id: SAMPLE_PLAN_RESPONSE.plan!.workflow_id,
+        workspace_type: "investigation",
+        layout_variant: "investigation",
+        requested_output: "workspace_view",
+        sections: [
+          {
+            component_id: "sec_failure_findings",
+            component_type: "failure_investigation_findings",
+            title: "Failure Investigation Findings",
+            source_artifact: "failure_analysis",
+            source_step_key: "failure_analysis",
+            priority: 1,
+            layout_span: "full",
+          },
+        ],
+        components: [],
+        contextual_actions: [
+          {
+            action_key: "compare_gateways",
+            label: "Compare payment gateways",
+            description: "Compare gateways",
+            objective_template: "Compare payment gateway success rates this month",
+            requires_approval: false,
+          },
+        ],
+        available_artifacts: ["failure_analysis"],
+      },
+      artifacts: {
+        failure_analysis: {
+          artifact_type: "failure_analysis",
+          total_transactions_in_scope: 100,
+          failed_transaction_count: 10,
+          failure_rate_bps: 1000,
+          affected_customer_count: 8,
+          affected_amount_cents: 50000,
+          observed_facts: ["10 of 100 transactions failed."],
+          inferred_findings: ["Gateway PayPulse Gateway recorded elevated timeouts."],
+          confidence_level: "high",
+        },
+      },
+      plan: SAMPLE_PLAN_RESPONSE.plan!,
+      execution: {
+        workflow_id: SAMPLE_PLAN_RESPONSE.plan!.workflow_id,
+        objective: "Investigate failed transactions over the last 7 days",
+        status: "completed",
+        plan_version: "1.0",
+        plan_digest: "abc",
+        risk_level: "medium",
+        requires_approval: false,
+        approval_status: "not_required",
+        approved_by: null,
+        approved_at: null,
+        execution_attempt_id: "44444444-4444-4444-4444-444444444444",
+        started_at: "2026-12-01T00:00:00Z",
+        completed_at: "2026-12-01T00:00:01Z",
+        execution_duration_ms: 85,
+        verification_status: "passed",
+        result_summary: "1/1 succeeded",
+        error_code: null,
+        error_message: null,
+        steps: [],
+        workspace_contract: null,
+      },
+    });
+    const planSpy = vi.spyOn(intentsApi, "plan").mockResolvedValue(SAMPLE_PLAN_RESPONSE);
+
+    renderWithQuery(
+      <AdaptiveWorkspaceView workflowId={SAMPLE_PLAN_RESPONSE.plan!.workflow_id} />
+    );
+
+    expect(await screen.findByText(/failure investigation findings/i)).toBeInTheDocument();
+    expect(screen.getByText(/10 of 100 transactions failed\./i)).toBeInTheDocument();
+
+    // Expand Execution Inspector
+    fireEvent.click(screen.getByRole("button", { name: /execution inspector/i }));
+    expect(screen.getByText(/show sanitized execution json/i)).toBeInTheDocument();
+
+    // Trigger contextual follow-up action
+    fireEvent.click(screen.getByRole("button", { name: /compare payment gateways/i }));
+    await waitFor(() => {
+      expect(planSpy).toHaveBeenCalledWith("Compare payment gateway success rates this month");
+    });
+  });
+
+  it("transitions from product comparison to revenue report (with ReportDownloadActionCard) and back without hook-order errors under StrictMode", async () => {
+    vi.restoreAllMocks();
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const productComparisonWs = {
+      workflow_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      status: "completed" as const,
+      objective: "Compare top 3 products by revenue",
+      normalized_time_window: "Last 30 days",
+      authoritative_role: "ADMIN" as const,
+      risk_level: "low" as const,
+      requires_approval: false,
+      approval_status: "not_required" as const,
+      verification_status: "passed" as const,
+      planning_latency_ms: 10,
+      execution_duration_ms: 50,
+      workspace: {
+        schema_version: "2.0" as const,
+        artifact_type: "workspace_layout" as const,
+        workspace_id: "ws-comp",
+        workflow_run_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        workspace_type: "comparison" as const,
+        layout_variant: "comparison" as const,
+        requested_output: "workspace_view",
+        sections: [
+          {
+            component_id: "sec_product_ranking_cards",
+            component_type: "product_ranking_cards",
+            title: "Top Ranked Products",
+            source_artifact: "ranked_products",
+            source_step_key: "ranked_products",
+            priority: 0,
+            layout_span: "full" as const,
+          },
+        ],
+        components: [],
+        contextual_actions: [],
+        available_artifacts: ["ranked_products"],
+      },
+      artifacts: {
+        ranked_products: {
+          artifact_type: "ranked_products",
+          ranking_metric: "revenue",
+          total_period_revenue_cents: 100000,
+          items: [
+            {
+              rank: 1,
+              product_id: "p1",
+              sku: "SKU-1",
+              name: "Enterprise Suite",
+              category: "software",
+              unit_price_cents: 50000,
+              revenue_cents: 100000,
+              units_sold: 2,
+              transaction_count: 2,
+              average_selling_price_cents: 50000,
+              revenue_share_bps: 10000,
+            },
+          ],
+        },
+      },
+      plan: SAMPLE_PLAN_RESPONSE.plan!,
+      execution: {
+        workflow_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        objective: "Compare top 3 products by revenue",
+        status: "completed" as const,
+        plan_version: "1.0",
+        plan_digest: "abc",
+        risk_level: "low" as const,
+        requires_approval: false,
+        approval_status: "not_required" as const,
+        approved_by: null,
+        approved_at: null,
+        execution_attempt_id: null,
+        started_at: null,
+        completed_at: null,
+        execution_duration_ms: 50,
+        verification_status: "passed" as const,
+        result_summary: "1/1 succeeded",
+        error_code: null,
+        error_message: null,
+        steps: [],
+        workspace_contract: null,
+      },
+    };
+
+    const reportWs = {
+      ...productComparisonWs,
+      workflow_id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      objective: "Generate revenue report for previous month",
+      workspace: {
+        ...productComparisonWs.workspace,
+        workspace_id: "ws-rep",
+        workflow_run_id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        workspace_type: "report" as const,
+        layout_variant: "report" as const,
+        sections: [
+          {
+            component_id: "sec_report_summary",
+            component_type: "report_summary_card",
+            title: "Persisted Report Snapshot",
+            source_artifact: "report_record",
+            source_step_key: "report_record",
+            priority: 0,
+            layout_span: "wide" as const,
+          },
+          {
+            component_id: "sec_report_download",
+            component_type: "report_download_action",
+            title: "Authorized CSV Export",
+            source_artifact: "report_record",
+            source_step_key: "report_record",
+            priority: 1,
+            layout_span: "third" as const,
+          },
+        ],
+        available_artifacts: ["report_record"],
+      },
+      artifacts: {
+        report_record: {
+          artifact_type: "report_record",
+          report_id: "r1",
+          title: "Monthly Revenue Report",
+          report_type: "revenue_summary",
+          net_revenue_cents: 100000,
+          total_transactions: 10,
+          export_endpoint: "/api/v1/reports/export.csv?start_date=2026-11-01&end_date=2026-11-30",
+        },
+      },
+    };
+
+    const getWsSpy = vi.spyOn(intentsApi, "getWorkflowWorkspace").mockImplementation(async (id) => {
+      return id === reportWs.workflow_id ? reportWs : productComparisonWs;
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <StrictMode>
+        <QueryClientProvider client={qc}>
+          <AdaptiveWorkspaceView workflowId={productComparisonWs.workflow_id} />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+
+    expect(await screen.findByText(/enterprise suite/i)).toBeInTheDocument();
+
+    // Transition to report workspace containing ReportDownloadActionCard (uses useState)
+    rerender(
+      <StrictMode>
+        <QueryClientProvider client={qc}>
+          <AdaptiveWorkspaceView workflowId={reportWs.workflow_id} />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+
+    expect(await screen.findByRole("button", { name: /download csv/i })).toBeInTheDocument();
+
+    // Transition back to product comparison workspace
+    rerender(
+      <StrictMode>
+        <QueryClientProvider client={qc}>
+          <AdaptiveWorkspaceView workflowId={productComparisonWs.workflow_id} />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+
+    expect(await screen.findByText(/enterprise suite/i)).toBeInTheDocument();
+    expect(getWsSpy).toHaveBeenCalled();
+
+    const hookErrors = consoleErrorSpy.mock.calls.filter((args) =>
+      args.some((a) => String(a).toLowerCase().includes("hook"))
+    );
+    expect(hookErrors).toHaveLength(0);
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("handles dynamic section reordering and ReportDownloadActionCard download success, failure, and untrusted endpoint", async () => {
+    vi.restoreAllMocks();
+    vi.spyOn(apiClient, "getAccessToken").mockResolvedValue("test-token");
+
+    const createUrlMock = vi.fn(() => "blob:wayfold-test");
+    const revokeUrlMock = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { value: createUrlMock, writable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: revokeUrlMock, writable: true });
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("ref,amount\nTX-1,100\n", { status: 200 }))
+      .mockResolvedValueOnce(new Response("Forbidden", { status: 403 }));
+
+    const downloadSection = {
+      component_id: "sec_report_download",
+      component_type: "report_download_action",
+      title: "Authorized CSV Export",
+      source_artifact: "report_record",
+      source_step_key: "report_record",
+      priority: 1,
+      layout_span: "third" as const,
+    };
+    const summarySection = {
+      component_id: "sec_report_summary",
+      component_type: "report_summary_card",
+      title: "Persisted Report Snapshot",
+      source_artifact: "report_record",
+      source_step_key: "report_record",
+      priority: 0,
+      layout_span: "wide" as const,
+    };
+    const validArtifact = {
+      artifact_type: "report_record",
+      report_id: "r1",
+      title: "Monthly Revenue Report",
+      report_type: "revenue_summary",
+      net_revenue_cents: 100000,
+      total_transactions: 10,
+      export_endpoint: "/api/v1/reports/export.csv?start_date=2026-11-01&end_date=2026-11-30",
+    };
+
+    const { rerender } = render(
+      <StrictMode>
+        <div>
+          <WorkspaceSectionRenderer key={summarySection.component_id} section={summarySection} artifact={validArtifact} />
+          <WorkspaceSectionRenderer key={downloadSection.component_id} section={downloadSection} artifact={validArtifact} />
+        </div>
+      </StrictMode>
+    );
+
+    // Reorder sections
+    rerender(
+      <StrictMode>
+        <div>
+          <WorkspaceSectionRenderer key={downloadSection.component_id} section={downloadSection} artifact={validArtifact} />
+          <WorkspaceSectionRenderer key={summarySection.component_id} section={summarySection} artifact={validArtifact} />
+        </div>
+      </StrictMode>
+    );
+
+    const btn = screen.getByRole("button", { name: /download csv/i });
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(createUrlMock).toHaveBeenCalledTimes(1);
+      expect(revokeUrlMock).toHaveBeenCalledWith("blob:wayfold-test");
+    });
+
+    // Second click triggers 403 failure state
+    fireEvent.click(screen.getByRole("button", { name: /download csv/i }));
+    expect(await screen.findByText(/export failed \(403\)/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Untrusted endpoint fails safely
+    rerender(
+      <StrictMode>
+        <WorkspaceSectionRenderer
+          section={downloadSection}
+          artifact={{ ...validArtifact, export_endpoint: "https://evil.example/steal" }}
+        />
+      </StrictMode>
+    );
+    expect(screen.getByText(/export endpoint unavailable/i)).toBeInTheDocument();
+
+    // Strict URL validation rejects protocol-relative, traversal, unexpected routes, and extra params
+    expect(
+      validateTrustedExportUrl(
+        "/api/v1/reports/export.csv?start_date=2026-11-01&end_date=2026-11-30",
+        "http://localhost:8000"
+      )
+    ).toBe("http://localhost:8000/api/v1/reports/export.csv?start_date=2026-11-01&end_date=2026-11-30");
+    expect(validateTrustedExportUrl("//evil.example/api/v1/reports/export.csv", "http://localhost:8000")).toBeNull();
+    expect(validateTrustedExportUrl("/api/v1/reports/../users/export.csv", "http://localhost:8000")).toBeNull();
+    expect(validateTrustedExportUrl("/api/v1/reports/export", "http://localhost:8000")).toBeNull();
+    expect(validateTrustedExportUrl("/api/v1/reports/export.csv?evil=1", "http://localhost:8000")).toBeNull();
   });
 });

@@ -364,20 +364,48 @@ class CsvExportResult(BaseModel):
 
 
 AllowedWorkspaceComponentType = Literal[
+    "kpi_summary_grid",
     "metric_cards",
+    "revenue_summary",
+    "transaction_status_summary",
     "transactions_table",
+    "highest_value_transactions_table",
     "transaction_detail_card",
+    "failure_investigation_findings",
     "failure_analysis_panel",
+    "failure_reason_distribution",
+    "gateway_comparison",
     "gateway_comparison_chart",
     "affected_customers_table",
     "customers_table",
     "customer_detail_card",
-    "products_table",
+    "customer_activity_summary",
+    "product_ranking_cards",
     "product_comparison_table",
+    "product_comparison_chart",
+    "products_table",
     "revenue_trend_chart",
+    "report_summary_card",
+    "report_download_action",
     "report_download_card",
     "evidence_panel",
+    "verification_summary",
+    "contextual_action_panel",
 ]
+
+WorkspaceLayoutVariant = Literal[
+    "investigation",
+    "comparison",
+    "report",
+    "search",
+    "customer_analysis",
+    "product_analysis",
+    "revenue_analysis",
+    "compound_objective",
+    "general_results",
+]
+
+LayoutSpan = Literal["full", "wide", "half", "third"]
 
 
 class WorkspaceComponentSpec(BaseModel):
@@ -389,13 +417,39 @@ class WorkspaceComponentSpec(BaseModel):
     source_artifact: str
     source_step_key: str
     priority: int = 0
+    layout_span: LayoutSpan = "full"
+    empty_state_message: str | None = None
+    evidence_refs: list[str] = Field(default_factory=list)
     config: dict[str, Any] = Field(default_factory=dict)
+
+
+class ContextualActionSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_key: str
+    label: str
+    description: str
+    objective_template: str
+    requires_approval: bool = False
 
 
 class WorkspaceCompositionResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    schema_version: Literal["1.0", "2.0"] = "2.0"
     artifact_type: Literal["workspace_layout"] = "workspace_layout"
+    workspace_id: str | None = None
+    workflow_run_id: UUID | None = None
+    workspace_type: WorkspaceLayoutVariant = "general_results"
+    layout_variant: WorkspaceLayoutVariant = "general_results"
+    title: str = ""
+    description: str = ""
+    normalized_time_window: str = ""
+    generated_at: datetime | None = None
+    verification_status: Literal["passed", "partial", "failed", "skipped"] = "passed"
     requested_output: str
-    components: list[WorkspaceComponentSpec] = Field(default_factory=list)
+    sections: list[WorkspaceComponentSpec] = Field(default_factory=list, max_length=12)
+    components: list[WorkspaceComponentSpec] = Field(default_factory=list, max_length=12)
+    contextual_actions: list[ContextualActionSpec] = Field(default_factory=list, max_length=6)
+    evidence_references: list[str] = Field(default_factory=list, max_length=16)
     available_artifacts: list[str] = Field(default_factory=list)

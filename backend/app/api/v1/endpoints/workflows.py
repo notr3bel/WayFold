@@ -1,12 +1,17 @@
+import asyncio
+import json
+from typing import Any
 from uuid import UUID
 
 from app.api.v1.deps import get_current_context
+from app.core.exceptions import AppException
 from app.core.security import CurrentContext
 from app.db.session import get_db_session
 from app.execution.executor import WorkflowExecutor
 from app.repositories.workflow_repository import WorkflowRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.workflow import (
+    AdaptiveWorkspaceResponse,
     ApproveWorkflowRequest,
     ExecuteWorkflowRequest,
     RejectWorkflowRequest,
@@ -19,6 +24,7 @@ from app.schemas.workflow import (
 )
 from app.services.workflow_service import WorkflowService
 from fastapi import APIRouter, Body, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
@@ -138,3 +144,101 @@ async def get_workflow_results(
     executor: WorkflowExecutor = Depends(_get_executor),
 ) -> WorkflowExecutionResponse:
     return await executor.get_execution_status(ctx, workflow_id)
+
+
+@router.get("/{workflow_id}/workspace", response_model=AdaptiveWorkspaceResponse)
+async def get_workflow_workspace(
+    workflow_id: UUID,
+    ctx: CurrentContext = Depends(get_current_context),
+    executor: WorkflowExecutor = Depends(_get_executor),
+) -> AdaptiveWorkspaceResponse:
+    return await executor.get_adaptive_workspace(ctx, workflow_id)
+
+
+@router.post("/{workflow_id}/execute/stream")
+async def stream_execute_workflow(
+    workflow_id: UUID,
+    request: Request,
+    payload: ExecuteWorkflowRequest | None = Body(default=None),
+    ctx: CurrentContext = Depends(get_current_context),
+    executor: WorkflowExecutor = Depends(_get_executor),
+) -> StreamingResponse:
+    """Authenticated SSE stream emitting real workflow execution progress events."""
+    correlation_id = getattr(request.state, "correlation_id", None)
+    idempotency_key = payload.idempotency_key if payload else None
+    queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=64)
+
+    async def _push_event(ev: dict[str, Any]) -> None:
+        if queue.full():
+            try:
+                queue.get_nowait()
+            except asyncio.QueueEmpty:
+                pass
+        await queue.put(ev)
+
+    async def _run_execution() -> None:
+        try:
+            await _push_event(
+                {
+                    "sequence": 0,
+                    "event_type": "workflow.accepted",
+                    "workflow_id": str(workflow_id),
+                    "status": "accepted",
+                }
+            )
+            await executor.execute_workflow(
+                ctx,
+                workflow_id,
+                idempotency_key=idempotency_key,
+                correlation_id=correlation_id,
+                event_callback=_push_event,
+            )
+        except AppException as exc:
+            await _push_event(
+                {
+                    "sequence": 999,
+                    "event_type": "workflow.error",
+                    "workflow_id": str(workflow_id),
+                    "error_code": exc.code,
+                    "error_message": exc.message,
+                }
+            )
+        except Exception:
+            await _push_event(
+                {
+                    "sequence": 999,
+                    "event_type": "workflow.error",
+                    "workflow_id": str(workflow_id),
+                    "error_code": "EXECUTION_ERROR",
+                    "error_message": "Workflow execution failed safely.",
+                }
+            )
+        finally:
+            await queue.put(None)
+
+    async def _event_generator():
+        task = asyncio.create_task(_run_execution())
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=10.0)
+                except TimeoutError:
+                    yield ": heartbeat\n\n"
+                    continue
+                if item is None:
+                    break
+                yield f"event: {item.get('event_type', 'message')}\ndata: {json.dumps(item)}\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
+
+    return StreamingResponse(
+        _event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )

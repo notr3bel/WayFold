@@ -19,6 +19,32 @@ Milestone 2 adds the semantic intent compiler, typed action registry, determinis
 
 ---
 
+## Milestone 3 Scope (Secure Workflow Execution, Authorization & State Verification)
+
+Milestone 3 transforms Wayfold from a workflow planning system into a functional, verified workflow execution engine:
+
+- **Execution Pipeline**: `Persisted Plan -> Execution Authorization -> Plan Integrity (SHA-256 Digest & TTL) -> O(V log V + E) DAG Scheduler -> Registered Action Handler -> Typed Pydantic Artifact -> Result & Persisted-State Verification -> Execution Persistence -> Structured Response`.
+- **16 Registered Action Handlers**: All 16 capabilities (`query_transactions`, `get_transaction_details`, `analyze_failures`, `compare_gateways`, `get_affected_customers`, `query_customers`, `get_customer_details`, `analyze_customer_activity`, `query_products`, `rank_products`, `compare_products`, `calculate_revenue`, `get_revenue_trend`, `generate_report`, `export_report`, `compose_workspace`) execute real parameterized queries against PostgreSQL.
+- **Evidence-Based Failure Analysis**: `analyze_failures` aggregates failure rates, gateway breakdowns, temporal buckets, and `transaction_events` to surface the seeded PayPulse Gateway incident while separating `observed_facts` from `inferred_findings`.
+- **Approval Gates & Atomic Claim**: Mutating actions (`generate_report`) require explicit approval (`POST /api/v1/workflows/{id}/approve`) before execution; atomic conditional `UPDATE` prevents duplicate/concurrent execution; `generate_report` enforces `(organization_id, idempotency_key)` uniqueness.
+- **Bounded Concurrency & Session Isolation**: Independent read-only DAG branches execute with `EXECUTION_MAX_CONCURRENCY=3` using isolated `AsyncSession` instances with per-transaction `set_rls_tenant_context` for `wayfold_runtime`.
+- **Execution APIs**: `POST /api/v1/workflows/{id}/execute`, `GET /api/v1/workflows/{id}/execution`, `GET /api/v1/workflows/{id}/results`, `POST /api/v1/workflows/{id}/approve`, `POST /api/v1/workflows/{id}/reject`.
+- **Database Migration & Grants**: Run `alembic upgrade head` (`20261202_0003`), then re-apply `backend/scripts/rls_policies.sql` and `backend/scripts/runtime_role.sql` as database administrator.
+- **Known Limitations**: Server restarts mid-execution do not automatically resume in-flight `running` workflows (reserved for Milestone 5 recovery/reconciliation); refund execution is intentionally excluded.
+
+---
+
+## Milestone 4 Scope (Intent-Adaptive Workspace Engine & Real-Time Visualization)
+
+Milestone 4 transforms Wayfold into an intent-adaptive operational workspace driven by typed, allowlisted composition contracts:
+
+- **Typed Workspace Contract v2.0 (`compose_workspace`)**: Deterministically composes `WorkspaceCompositionResult` (`schema_version="2.0"`) in `O(K)` time with intent-specific `layout_variant`s (`investigation`, `comparison`, `report`, `search`, `customer_analysis`, `product_analysis`, `revenue_analysis`, `compound_objective`), bounded `sections` (`<= 12`), allowlisted `component_type`s, `layout_span` hints, and role-filtered `contextual_actions`.
+- **Authenticated Fetch-Based SSE Streaming**: `POST /api/v1/workflows/{id}/execute/stream` streams real execution events (`workflow.accepted`, `workflow.started`, `step.started`, `step.completed`, `step.failed`, `step.skipped`, `workflow.execution_completed`) over `fetch` with `Authorization: Bearer` headers (never placing tokens in URLs), bounded `asyncio.Queue(maxsize=64)`, 10s heartbeats, and disconnect cleanup.
+- **Dedicated Persistent Workspace Route (`/workflows/[id]`)**: `GET /api/v1/workflows/{id}/workspace` returns the persisted v2.0 contract (or deterministically reconstructs it from persisted `WorkflowStep` artifacts without re-execution or extra Gemini calls) so completed workspaces survive browser refresh and history restoration.
+- **Trusted Frontend Component Registry**: `O(1)` `WORKSPACE_COMPONENT_REGISTRY` mapping allowlisted component types to Porcelain & Petrol React + Recharts components with safe fallback for unknown types, secondary `ExecutionInspector`, and permission-gated contextual follow-up actions.
+
+---
+
 ## Architecture
 
 Wayfold follows a **modular monolith** architecture:

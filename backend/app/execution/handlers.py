@@ -1,12 +1,13 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlencode
 from uuid import UUID
 
 from app.core.security import sanitize_csv_cell
 from app.execution.context import ActionExecutionContext, parse_iso_datetime
 from app.execution.errors import ActionExecutionError
+from app.execution.export_contract import build_report_export_endpoint
+from app.execution.workspace_composer import compose_workspace_contract
 from app.models.commerce import (
     Customer,
     Product,
@@ -50,7 +51,6 @@ from app.schemas.artifacts import (
     TransactionItemPreview,
     TransactionQueryResult,
     TransactionRecordPreview,
-    WorkspaceComponentSpec,
     WorkspaceCompositionResult,
 )
 from pydantic import BaseModel
@@ -885,12 +885,6 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
     existing = (await actx.session.execute(existing_stmt)).scalar_one_or_none()
     if existing is not None:
         summary = existing.summary_json or {}
-        qs = urlencode(
-            {
-                "start_date": existing.period_start.isoformat(),
-                "end_date": existing.period_end.isoformat(),
-            }
-        )
         return ReportResult(
             report_id=existing.id,
             title=existing.title,
@@ -900,7 +894,9 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
             net_revenue_cents=int(summary.get("net_revenue_cents", 0)),
             total_transactions=int(summary.get("total_transactions", 0)),
             created_new=False,
-            export_endpoint=f"/api/v1/reports/export?{qs}",
+            export_endpoint=build_report_export_endpoint(
+                existing.period_start, existing.period_end
+            ),
         )
 
     repo = ReportRepository(actx.session)
@@ -942,7 +938,6 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
     actx.session.add(report)
     await actx.session.flush()
 
-    qs = urlencode({"start_date": start_date.isoformat(), "end_date": end_date.isoformat()})
     return ReportResult(
         report_id=report.id,
         title=report.title,
@@ -952,7 +947,7 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
         net_revenue_cents=net_rev,
         total_transactions=total_tx,
         created_new=True,
-        export_endpoint=f"/api/v1/reports/export?{qs}",
+        export_endpoint=build_report_export_endpoint(start_date, end_date),
     )
 
 
@@ -977,146 +972,24 @@ async def handle_export_report(actx: ActionExecutionContext) -> CsvExportResult:
             f"{safe_ref},{row.get('occurred_at')},{row.get('status')},"
             f"{row.get('amount_cents')},{row.get('currency')},{row.get('payment_gateway')}"
         )
-    qs = urlencode({"start_date": start_date.isoformat(), "end_date": end_date.isoformat()})
     return CsvExportResult(
         row_count=len(rows),
         sanitized_formula_cells=sanitized_count,
-        download_endpoint=f"/api/v1/reports/export?{qs}",
+        download_endpoint=build_report_export_endpoint(start_date, end_date),
         csv_preview_lines=preview_lines,
     )
 
 
 async def handle_compose_workspace(actx: ActionExecutionContext) -> WorkspaceCompositionResult:
     requested_output = str(actx.parameters.get("requested_output") or "dashboard_view")
-    components: list[WorkspaceComponentSpec] = []
-    available: list[str] = sorted(actx.upstream_artifacts.keys())
-
-    if "revenue_summary" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_revenue_kpis",
-                component_type="metric_cards",
-                title="Revenue Summary",
-                source_artifact="revenue_summary",
-                source_step_key="revenue_summary",
-                priority=1,
-            )
-        )
-    if "failure_analysis" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_failure_panel",
-                component_type="failure_analysis_panel",
-                title="Failure Root-Cause Analysis",
-                source_artifact="failure_analysis",
-                source_step_key="failure_analysis",
-                priority=1,
-            )
-        )
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_failure_evidence",
-                component_type="evidence_panel",
-                title="Supporting Gateway Events",
-                source_artifact="failure_analysis",
-                source_step_key="failure_analysis",
-                priority=2,
-            )
-        )
-    if "gateway_comparison" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_gateway_chart",
-                component_type="gateway_comparison_chart",
-                title="Payment Gateway Comparison",
-                source_artifact="gateway_comparison",
-                source_step_key="gateway_comparison",
-                priority=3,
-            )
-        )
-    if "affected_customers" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_affected_customers",
-                component_type="affected_customers_table",
-                title="Affected Customers",
-                source_artifact="affected_customers",
-                source_step_key="affected_customers",
-                priority=4,
-            )
-        )
-    if "product_comparison" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_product_comparison",
-                component_type="product_comparison_table",
-                title="Product Performance Comparison",
-                source_artifact="product_comparison",
-                source_step_key="product_comparison",
-                priority=1,
-            )
-        )
-    if "transaction_set" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_transactions_table",
-                component_type="transactions_table",
-                title="Matched Transactions",
-                source_artifact="transaction_set",
-                source_step_key="transaction_set",
-                priority=5,
-            )
-        )
-    if "revenue_trend" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_revenue_trend",
-                component_type="revenue_trend_chart",
-                title="Revenue Trend",
-                source_artifact="revenue_trend",
-                source_step_key="revenue_trend",
-                priority=2,
-            )
-        )
-    if "report_record" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_report_download",
-                component_type="report_download_card",
-                title="Generated Report Snapshot",
-                source_artifact="report_record",
-                source_step_key="report_record",
-                priority=0,
-            )
-        )
-    if "customer_set" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_customers_table",
-                component_type="customers_table",
-                title="Customer Directory",
-                source_artifact="customer_set",
-                source_step_key="customer_set",
-                priority=3,
-            )
-        )
-    if "product_set" in actx.upstream_artifacts:
-        components.append(
-            WorkspaceComponentSpec(
-                component_id="comp_products_table",
-                component_type="products_table",
-                title="Product Catalog",
-                source_artifact="product_set",
-                source_step_key="product_set",
-                priority=3,
-            )
-        )
-
-    components.sort(key=lambda c: c.priority)
-    return WorkspaceCompositionResult(
+    return compose_workspace_contract(
+        workflow_id=actx.workflow_id,
+        objective=actx.objective,
+        intent_type=actx.intent_type,
+        time_label=actx.time_label,
+        role=actx.user_ctx.role,
         requested_output=requested_output,
-        components=components,
-        available_artifacts=available,
+        upstream_artifacts=actx.upstream_artifacts,
     )
 
 

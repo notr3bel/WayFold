@@ -47,14 +47,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=cfg.CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Organization-Id", "X-Correlation-ID"],
-    )
-
     limiter = InMemoryRateLimiter(
         max_requests=cfg.RATE_LIMIT_REQUESTS,
         window_seconds=cfg.RATE_LIMIT_WINDOW_SECONDS,
@@ -67,6 +59,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(RateLimitMiddleware, limiter=limiter, sensitive_limiter=sensitive_limiter)
     app.add_middleware(RequestContextMiddleware, max_body_bytes=cfg.MAX_REQUEST_BODY_BYTES)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Organization-Id", "X-Correlation-ID"],
+    )
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix=cfg.API_V1_PREFIX)

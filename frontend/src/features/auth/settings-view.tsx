@@ -13,7 +13,7 @@ const ROLE_CAPABILITIES: Record<string, string[]> = {
     "Read all organization business data",
     "Generate analytical reports and export CSV ledgers",
     "Manage permitted business records",
-    "Approve sensitive workflow actions (Milestone 2)",
+    "Approve sensitive workflow actions",
   ],
   OPERATOR: [
     "Read all organization business data",

@@ -303,12 +303,12 @@ export function IntentCommandBar() {
               </div>
             </CardContent>
           </Card>
-          {result.plan ? <WorkflowPlanPreview plan={result.plan} /> : null}
+          {result.plan ? <WorkflowPlanPreview key={result.plan.workflow_id} plan={result.plan} /> : null}
         </div>
       ) : null}
 
       {result?.outcome === "planned" && result.plan ? (
-        <WorkflowPlanPreview plan={result.plan} />
+        <WorkflowPlanPreview key={result.plan.workflow_id} plan={result.plan} />
       ) : null}
     </div>
   );

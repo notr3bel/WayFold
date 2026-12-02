@@ -6,9 +6,21 @@ export type WorkflowStatus =
   | "awaiting_approval"
   | "running"
   | "completed"
+  | "partially_completed"
   | "failed"
   | "cancelled"
   | "expired";
+
+export type StepStatus =
+  | "pending"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "skipped"
+  | "cancelled";
+
+export type VerificationStatus = "passed" | "partial" | "failed" | "skipped";
+export type ApprovalStatus = "not_required" | "pending" | "approved" | "rejected";
 
 export interface NormalizedIntent {
   schema_version: "1.0";
@@ -79,6 +91,7 @@ export interface WorkflowPlanDetail {
   risk_level: RiskLevel;
   permission_outcome: "allowed" | "denied";
   requires_approval: boolean;
+  approval_status?: ApprovalStatus | null;
   steps: WorkflowStepPlan[];
   parallel_groups: string[][];
   cost_estimate: WorkflowCostEstimate;
@@ -129,4 +142,145 @@ export interface WorkflowCancelResponse {
   id: string;
   status: WorkflowStatus;
   message: string;
+}
+
+export interface WorkflowStepExecutionResult {
+  step_key: string;
+  step_index: number;
+  action_id: string;
+  action_name: string;
+  status: StepStatus;
+  risk_level: RiskLevel;
+  is_read_only: boolean;
+  depends_on: string[];
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  verification_status: VerificationStatus | null;
+  verification_notes: string[];
+  error_code: string | null;
+  error_message: string | null;
+  output_artifact: Record<string, unknown> | null;
+}
+
+export interface WorkflowExecutionResponse {
+  workflow_id: string;
+  objective: string;
+  status: WorkflowStatus;
+  plan_version: string;
+  plan_digest: string | null;
+  risk_level: RiskLevel;
+  requires_approval: boolean;
+  approval_status: ApprovalStatus | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  execution_attempt_id: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  execution_duration_ms: number | null;
+  verification_status: VerificationStatus | null;
+  result_summary: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  steps: WorkflowStepExecutionResult[];
+  workspace_contract: Record<string, unknown> | null;
+}
+
+export interface WorkflowApprovalResponse {
+  workflow_id: string;
+  status: WorkflowStatus;
+  approval_status: ApprovalStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  plan_digest: string | null;
+  message: string;
+}
+
+export type LayoutSpan = "full" | "wide" | "half" | "third";
+
+export type WorkspaceLayoutVariant =
+  | "investigation"
+  | "comparison"
+  | "report"
+  | "search"
+  | "customer_analysis"
+  | "product_analysis"
+  | "revenue_analysis"
+  | "compound_objective"
+  | "general_results";
+
+export interface WorkspaceSectionSpec {
+  component_id: string;
+  component_type: string;
+  title: string;
+  source_artifact: string;
+  source_step_key: string;
+  priority: number;
+  layout_span: LayoutSpan;
+  empty_state_message?: string | null;
+  evidence_refs?: string[];
+  config?: Record<string, unknown>;
+}
+
+export interface ContextualActionSpec {
+  action_key: string;
+  label: string;
+  description: string;
+  objective_template: string;
+  requires_approval: boolean;
+}
+
+export interface WorkspaceCompositionContract {
+  schema_version?: "1.0" | "2.0";
+  artifact_type: "workspace_layout";
+  workspace_id?: string | null;
+  workflow_run_id?: string | null;
+  workspace_type?: WorkspaceLayoutVariant;
+  layout_variant?: WorkspaceLayoutVariant;
+  title?: string;
+  description?: string;
+  normalized_time_window?: string;
+  generated_at?: string | null;
+  verification_status?: VerificationStatus;
+  requested_output: string;
+  sections?: WorkspaceSectionSpec[];
+  components: WorkspaceSectionSpec[];
+  contextual_actions?: ContextualActionSpec[];
+  evidence_references?: string[];
+  available_artifacts: string[];
+}
+
+export interface AdaptiveWorkspaceResponse {
+  workflow_id: string;
+  status: WorkflowStatus;
+  objective: string;
+  normalized_time_window: string;
+  authoritative_role: OrgRole;
+  risk_level: RiskLevel;
+  requires_approval: boolean;
+  approval_status: ApprovalStatus | null;
+  verification_status: VerificationStatus | null;
+  planning_latency_ms: number | null;
+  execution_duration_ms: number | null;
+  workspace: WorkspaceCompositionContract;
+  artifacts: Record<string, Record<string, unknown>>;
+  plan: WorkflowPlanDetail;
+  execution: WorkflowExecutionResponse;
+}
+
+export interface WorkflowExecutionEvent {
+  sequence: number;
+  event_type: string;
+  workflow_id: string;
+  timestamp?: string;
+  step_key?: string;
+  action_id?: string;
+  status?: string;
+  duration_ms?: number | null;
+  verification_status?: VerificationStatus | null;
+  completed_steps?: number;
+  total_steps?: number;
+  error_code?: string | null;
+  error_message?: string | null;
+  execution?: WorkflowExecutionResponse;
 }

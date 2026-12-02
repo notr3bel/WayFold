@@ -2,6 +2,7 @@ import asyncio
 import heapq
 import time
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -23,11 +24,14 @@ from app.execution.errors import (
     VerificationFailedError,
     WorkflowExpiredError,
 )
+from app.execution.export_contract import normalize_export_artifact
 from app.execution.handlers import ACTION_HANDLERS, ActionHandler
 from app.execution.integrity import compute_plan_digest
 from app.execution.verifier import verify_action_output
+from app.execution.workspace_composer import compose_workspace_contract
 from app.models.operations import AuditLog, WorkflowRun, WorkflowStep
 from app.schemas.workflow import (
+    AdaptiveWorkspaceResponse,
     ApprovalStatus,
     VerificationStatus,
     WorkflowApprovalResponse,
@@ -277,7 +281,25 @@ class WorkflowExecutor:
         *,
         idempotency_key: str | None = None,
         correlation_id: str | None = None,
+        event_callback: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
     ) -> WorkflowExecutionResponse:
+        seq = 0
+
+        async def _emit(event_type: str, **payload: Any) -> None:
+            nonlocal seq
+            if event_callback is None:
+                return
+            seq += 1
+            await event_callback(
+                {
+                    "sequence": seq,
+                    "event_type": event_type,
+                    "workflow_id": str(workflow_id),
+                    "timestamp": utc_now().isoformat(),
+                    **payload,
+                }
+            )
+
         run = await self._load_run(ctx, workflow_id)
 
         await self._audit(
@@ -369,11 +391,17 @@ class WorkflowExecutor:
         )
         await self.session.commit()
         await set_rls_tenant_context(self.session, ctx.user_id, ctx.organization_id)
+        await _emit(
+            "workflow.started",
+            status="running",
+            total_steps=len(detail.steps),
+            completed_steps=0,
+        )
 
         t0 = time.perf_counter()
         try:
             step_outcomes = await asyncio.wait_for(
-                self._run_dag(ctx, detail),
+                self._run_dag(ctx, detail, emit=_emit),
                 timeout=self.settings.WORKFLOW_EXECUTION_TIMEOUT_SECONDS,
             )
             overall_timed_out = False
@@ -519,12 +547,24 @@ class WorkflowExecutor:
             },
         )
         await self.session.flush()
-        return self._build_execution_response(run)
+        response = self._build_execution_response(run)
+        await _emit(
+            audit_action,
+            status=final_status,
+            verification_status=verification_status,
+            duration_ms=total_duration_ms,
+            completed_steps=succeeded_count,
+            total_steps=len(detail.steps),
+            execution=response.model_dump(mode="json"),
+        )
+        return response
 
     async def _run_dag(
         self,
         ctx: CurrentContext,
         detail: WorkflowPlanDetail,
+        *,
+        emit: Callable[..., Awaitable[None]] | None = None,
     ) -> dict[str, _StepOutcome]:
         """O(V log V + E) deterministic DAG scheduler with bounded concurrency."""
         step_map: dict[str, WorkflowStepPlan] = {s.step_key: s for s in detail.steps}
@@ -561,9 +601,16 @@ class WorkflowExecutor:
 
         async def _execute_one(step_plan: WorkflowStepPlan) -> _StepOutcome:
             async with semaphore:
+                if emit is not None:
+                    await emit(
+                        "step.started",
+                        step_key=step_plan.step_key,
+                        action_id=step_plan.action_id,
+                        status="running",
+                    )
                 return await self._execute_single_step(
                     ctx,
-                    detail.workflow_id,
+                    detail,
                     step_plan,
                     dict(produced_artifacts),
                     use_request_session=is_sqlite,
@@ -585,6 +632,17 @@ class WorkflowExecutor:
                 key = in_flight.pop(task)
                 outcome = task.result()
                 outcomes[key] = outcome
+                if emit is not None:
+                    await emit(
+                        "step.completed" if outcome.status == "succeeded" else "step.failed",
+                        step_key=key,
+                        action_id=step_map[key].action_id,
+                        status=outcome.status,
+                        duration_ms=outcome.duration_ms,
+                        verification_status=outcome.verification_status,
+                        error_code=outcome.error_code,
+                        error_message=outcome.error_message,
+                    )
                 if outcome.status == "succeeded" and outcome.artifact is not None:
                     for art_name in outcome.output_keys:
                         produced_artifacts[art_name] = outcome.artifact
@@ -594,18 +652,28 @@ class WorkflowExecutor:
                             heapq.heappush(ready_heap, (step_map[child].step_index, child))
                 else:
                     _mark_blocked_descendants(key)
+                    if emit is not None:
+                        for b_key in blocked_keys:
+                            if b_key not in outcomes:
+                                await emit(
+                                    "step.skipped",
+                                    step_key=b_key,
+                                    action_id=step_map[b_key].action_id,
+                                    status="skipped",
+                                )
 
         return outcomes
 
     async def _execute_single_step(
         self,
         ctx: CurrentContext,
-        workflow_id: UUID,
+        detail: WorkflowPlanDetail,
         step_plan: WorkflowStepPlan,
         upstream_artifacts: dict[str, BaseModel],
         *,
         use_request_session: bool,
     ) -> _StepOutcome:
+        workflow_id = detail.workflow_id
         action = self.registry.require(step_plan.action_id)
         handler = self.handlers[step_plan.action_id]
         started_at = utc_now()
@@ -621,6 +689,9 @@ class WorkflowExecutor:
                 session=step_session,
                 parameters=step_plan.parameters,
                 upstream_artifacts=upstream_artifacts,
+                objective=detail.objective,
+                intent_type=detail.normalized_intent.intent_type.value,
+                time_label=detail.normalized_intent.time_label,
             )
             artifact = await asyncio.wait_for(handler(actx), timeout=action.timeout_seconds)
             verification = await verify_action_output(step_plan.action_id, artifact, actx)
@@ -761,3 +832,57 @@ class WorkflowExecutor:
     ) -> WorkflowExecutionResponse:
         run = await self._load_run(ctx, workflow_id)
         return self._build_execution_response(run)
+
+    async def get_adaptive_workspace(
+        self, ctx: CurrentContext, workflow_id: UUID
+    ) -> AdaptiveWorkspaceResponse:
+        run = await self._load_run(ctx, workflow_id)
+        detail = WorkflowPlanDetail.model_validate(run.plan_json)
+        execution = self._build_execution_response(run)
+
+        artifacts: dict[str, dict[str, Any]] = {}
+        for step in execution.steps:
+            if step.status == "succeeded" and isinstance(step.output_artifact, dict):
+                art_type = str(step.output_artifact.get("artifact_type") or step.step_key)
+                if art_type != "workspace_layout":
+                    artifacts[art_type] = normalize_export_artifact(
+                        step.output_artifact,
+                        fallback_start=detail.normalized_intent.period_start,
+                        fallback_end=detail.normalized_intent.period_end,
+                    )
+
+        raw_ws = execution.workspace_contract
+        if isinstance(raw_ws, dict) and raw_ws.get("schema_version") == "2.0":
+            workspace_dict = raw_ws
+        else:
+            composed = compose_workspace_contract(
+                workflow_id=run.id,
+                objective=detail.objective,
+                intent_type=detail.normalized_intent.intent_type.value,
+                time_label=detail.normalized_intent.time_label,
+                role=ctx.role,
+                requested_output=detail.normalized_intent.requested_output.value,
+                upstream_artifacts=artifacts,
+                verification_status=execution.verification_status or "passed",
+            )
+            workspace_dict = composed.model_dump(mode="json")
+
+        return AdaptiveWorkspaceResponse(
+            workflow_id=run.id,
+            status=execution.status,
+            objective=detail.objective,
+            normalized_time_window=detail.normalized_intent.time_label,
+            authoritative_role=ctx.role,
+            risk_level=execution.risk_level,
+            requires_approval=execution.requires_approval,
+            approval_status=execution.approval_status,
+            verification_status=execution.verification_status,
+            planning_latency_ms=run.planning_latency_ms,
+            execution_duration_ms=execution.execution_duration_ms,
+            workspace=workspace_dict,
+            artifacts=artifacts,
+            plan=detail.model_copy(
+                update={"status": execution.status, "approval_status": execution.approval_status}
+            ),
+            execution=execution,
+        )

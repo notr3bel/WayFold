@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ArrowUpRight, Search } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import {
@@ -50,8 +51,7 @@ export function WorkflowsView() {
           Workflows
         </h1>
         <p className="mt-1 text-sm text-[#65736F]">
-          Persisted intent plans, dependency graphs, and planning diagnostics. Execution is reserved
-          for Milestone 3.
+          Persisted intent plans, dependency graphs, execution runs, and verification diagnostics.
         </p>
       </div>
 
@@ -85,6 +85,10 @@ export function WorkflowsView() {
           >
             <option value="">All statuses</option>
             <option value="planned">Planned</option>
+            <option value="awaiting_approval">Awaiting Approval</option>
+            <option value="completed">Completed</option>
+            <option value="partially_completed">Partially Completed</option>
+            <option value="failed">Failed</option>
             <option value="cancelled">Cancelled</option>
             <option value="expired">Expired</option>
           </select>
@@ -115,6 +119,7 @@ export function WorkflowsView() {
                       <th className="px-5 py-3 text-right">Actions</th>
                       <th className="px-5 py-3 text-right">Latency</th>
                       <th className="px-5 py-3 text-right">Created</th>
+                      <th className="px-5 py-3 text-right">Workspace</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DDE2DC]">
@@ -154,6 +159,22 @@ export function WorkflowsView() {
                         <td className="px-5 py-3 text-right font-mono text-xs text-[#65736F]">
                           {formatUtcDateTime(wf.created_at)}
                         </td>
+                        <td
+                          className="px-5 py-3 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {wf.status === "completed" || wf.status === "partially_completed" ? (
+                            <Link
+                              href={`/workflows/${wf.id}`}
+                              className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[#173E43] hover:underline"
+                            >
+                              Open
+                              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          ) : (
+                            <span className="font-mono text-xs text-[#65736F]">—</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -183,6 +204,7 @@ export function WorkflowsView() {
           <ErrorState message={detailQuery.error.message} />
         ) : detailQuery.data ? (
           <WorkflowPlanPreview
+            key={detailQuery.data.workflow_id}
             plan={detailQuery.data}
             onCancelled={() => detailQuery.refetch()}
           />

@@ -1,22 +1,26 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   Ban,
   CheckCircle2,
   Clock,
   Lock,
   Play,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-panel";
 import { formatUtcDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
-import type { WorkflowPlanDetail } from "@/types/intent";
+import type { WorkflowExecutionResponse, WorkflowPlanDetail } from "@/types/intent";
 import { WorkflowGraph } from "@/features/intents/workflow-graph";
 
 export function WorkflowPlanPreview({
@@ -31,16 +35,129 @@ export function WorkflowPlanPreview({
     plan.steps[0]?.step_key ?? null
   );
   const [localStatus, setLocalStatus] = useState(plan.status);
+  const [approvalStatus, setApprovalStatus] = useState(
+    plan.approval_status ?? (plan.requires_approval ? "pending" : "not_required")
+  );
+  const [executionResult, setExecutionResult] = useState<WorkflowExecutionResponse | null>(null);
+  const [liveStatuses, setLiveStatuses] = useState<
+    Record<string, { status: string; duration_ms?: number | null }>
+  >({});
+  const [progressText, setProgressText] = useState<string | null>(null);
+  const [execError, setExecError] = useState<string | null>(null);
   const [showRawJson, setShowRawJson] = useState(false);
+
+  const hasPersistedExecution =
+    localStatus === "completed" ||
+    localStatus === "partially_completed" ||
+    localStatus === "failed";
+
+  const persistedExecutionQuery = useQuery({
+    queryKey: ["workflow-execution", plan.workflow_id],
+    queryFn: () => intentsApi.getWorkflowExecution(plan.workflow_id),
+    enabled: hasPersistedExecution && executionResult === null,
+  });
+
+  const activeExecution = executionResult ?? persistedExecutionQuery.data ?? null;
 
   const cancelMutation = useMutation({
     mutationFn: () => intentsApi.cancelWorkflow(plan.workflow_id),
     onSuccess: (res) => {
       setLocalStatus(res.status);
+      setExecError(null);
       queryClient.invalidateQueries({ queryKey: ["workflows"] });
       onCancelled?.();
     },
   });
+
+  const approveMutation = useMutation({
+    mutationFn: () => intentsApi.approveWorkflow(plan.workflow_id),
+    onSuccess: (res) => {
+      setLocalStatus(res.status);
+      setApprovalStatus(res.approval_status);
+      setExecError(null);
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
+    },
+    onError: (err: Error) => {
+      setExecError(err.message);
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: () => intentsApi.rejectWorkflow(plan.workflow_id, "Rejected by operator"),
+    onSuccess: (res) => {
+      setLocalStatus(res.status);
+      setApprovalStatus(res.approval_status);
+      setExecError(null);
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
+    },
+    onError: (err: Error) => {
+      setExecError(err.message);
+    },
+  });
+
+  const executeMutation = useMutation({
+    mutationFn: async () => {
+      const idempotencyKey = `ui-${plan.workflow_id}-${plan.plan_version}`;
+      if (typeof intentsApi.streamExecuteWorkflow === "function") {
+        try {
+          const streamed = await intentsApi.streamExecuteWorkflow(plan.workflow_id, {
+            idempotency_key: idempotencyKey,
+            onEvent: (ev) => {
+              if (ev.step_key && ev.status) {
+                const stepKey = ev.step_key;
+                const status = ev.status;
+                setLiveStatuses((prev) => ({
+                  ...prev,
+                  [stepKey]: { status, duration_ms: ev.duration_ms },
+                }));
+              }
+              if (ev.event_type === "workflow.started") {
+                setProgressText(`Executing ${ev.total_steps ?? plan.steps.length} actions...`);
+              } else if (ev.event_type === "step.started" && ev.action_id) {
+                setProgressText(`Running ${ev.action_id}...`);
+              } else if (ev.event_type === "step.completed" && ev.action_id) {
+                setProgressText(`Verified ${ev.action_id} (${ev.duration_ms ?? 0}ms)`);
+              }
+            },
+          });
+          if (streamed) return streamed;
+        } catch {
+          // Fall back to standard JSON execute if streaming transport is unavailable
+        }
+      }
+      return intentsApi.executeWorkflow(plan.workflow_id, idempotencyKey);
+    },
+    onSuccess: (res) => {
+      setExecutionResult(res);
+      setLocalStatus(res.status);
+      setProgressText(null);
+      if (res.approval_status) {
+        setApprovalStatus(res.approval_status);
+      }
+      setExecError(null);
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
+      queryClient.invalidateQueries({ queryKey: ["workflow-execution", plan.workflow_id] });
+      queryClient.invalidateQueries({ queryKey: ["workflow-workspace", plan.workflow_id] });
+      queryClient.invalidateQueries({ queryKey: ["reports"] });
+    },
+    onError: (err: Error) => {
+      setProgressText(null);
+      setExecError(err.message);
+    },
+  });
+
+  const canModify =
+    (localStatus === "planned" || localStatus === "awaiting_approval") &&
+    plan.permission_outcome === "allowed";
+  const needsApproval = plan.requires_approval && approvalStatus !== "approved";
+  const isBusy =
+    executeMutation.isPending ||
+    approveMutation.isPending ||
+    rejectMutation.isPending ||
+    cancelMutation.isPending;
 
   const selectedStep =
     plan.steps.find((s) => s.step_key === selectedStepKey) ?? plan.steps[0] ?? null;
@@ -77,26 +194,61 @@ export function WorkflowPlanPreview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {localStatus === "planned" && plan.permission_outcome === "allowed" ? (
+          {canModify ? (
             <Button
               variant="secondary"
               size="sm"
-              disabled={cancelMutation.isPending}
+              disabled={isBusy}
               onClick={() => cancelMutation.mutate()}
             >
               <Ban className="h-3.5 w-3.5" />
               {cancelMutation.isPending ? "Cancelling..." : "Cancel Plan"}
             </Button>
           ) : null}
-          <Button
-            variant="primary"
-            size="sm"
-            disabled
-            title="Workflow execution will be enabled in Milestone 3"
-          >
-            <Play className="h-3.5 w-3.5" />
-            Execute (Milestone 3)
-          </Button>
+
+          {canModify && needsApproval ? (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => rejectMutation.mutate()}
+              >
+                <Ban className="h-3.5 w-3.5" />
+                {rejectMutation.isPending ? "Rejecting..." : "Reject"}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => approveMutation.mutate()}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {approveMutation.isPending ? "Approving..." : "Approve Plan"}
+              </Button>
+            </>
+          ) : null}
+
+          {canModify && !needsApproval ? (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => executeMutation.mutate()}
+            >
+              <Play className="h-3.5 w-3.5" />
+              {executeMutation.isPending ? "Executing..." : "Execute Workflow"}
+            </Button>
+          ) : null}
+
+          {localStatus === "completed" || localStatus === "partially_completed" ? (
+            <Link href={`/workflows/${plan.workflow_id}`}>
+              <Button variant="primary" size="sm">
+                Open Adaptive Workspace
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Link>
+          ) : null}
         </div>
       </CardHeader>
 
@@ -139,6 +291,8 @@ export function WorkflowPlanPreview({
           parallelGroups={plan.parallel_groups}
           selectedStepKey={selectedStep?.step_key ?? null}
           onSelectStep={setSelectedStepKey}
+          stepResults={activeExecution?.steps}
+          liveStatuses={liveStatuses}
         />
 
         {/* Selected Step Inspector */}
@@ -225,6 +379,24 @@ export function WorkflowPlanPreview({
             </div>
           </div>
         ) : null}
+
+        {execError ? (
+          <div className="rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3.5 py-2.5 text-xs text-[#B63E3E]">
+            {execError}
+          </div>
+        ) : null}
+
+        {executeMutation.isPending ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-[8px] border border-[#173E43]/20 bg-[#E6EFED]/50 px-3.5 py-2.5 text-xs text-[#173E43]"
+          >
+            {progressText ?? "Executing validated workflow DAG against PostgreSQL..."}
+          </div>
+        ) : null}
+
+        {activeExecution ? <WorkflowExecutionPanel execution={activeExecution} /> : null}
 
         {plan.diagnostics.optimization_notes.length > 0 ? (
           <div className="rounded-[8px] border border-[#DDE2DC] bg-white px-3.5 py-2.5 text-xs text-[#65736F]">

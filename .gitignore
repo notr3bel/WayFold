@@ -3,6 +3,7 @@ node_modules/
 .pnp
 .pnp.js
 frontend/.next/
+frontend/.next-e2e/
 frontend/out/
 frontend/build/
 frontend/dist/
@@ -44,3 +45,10 @@ npm-debug.log*
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Playwright E2E artifacts & local credentials (never commit)
+frontend/playwright-report/
+frontend/test-results/
+frontend/e2e/.auth/
+frontend/.env.e2e.local
+backend/e2e_test.db*

@@ -4,13 +4,15 @@ import { ArrowRight, GitBranch, List, Lock, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
-import type { WorkflowStepPlan } from "@/types/intent";
+import type { WorkflowStepExecutionResult, WorkflowStepPlan } from "@/types/intent";
 
 interface WorkflowGraphProps {
   steps: WorkflowStepPlan[];
   parallelGroups: string[][];
   selectedStepKey: string | null;
   onSelectStep: (stepKey: string) => void;
+  stepResults?: WorkflowStepExecutionResult[];
+  liveStatuses?: Record<string, { status: string; duration_ms?: number | null }>;
 }
 
 export function WorkflowGraph({
@@ -18,9 +20,20 @@ export function WorkflowGraph({
   parallelGroups,
   selectedStepKey,
   onSelectStep,
+  stepResults,
+  liveStatuses,
 }: WorkflowGraphProps) {
   const [viewMode, setViewMode] = useState<"dag" | "list">("dag");
   const stepMap = new Map(steps.map((s) => [s.step_key, s]));
+  const resultMap = new Map((stepResults ?? []).map((r) => [r.step_key, r]));
+
+  function getExecBadge(stepKey: string) {
+    const live = liveStatuses?.[stepKey];
+    if (live) return live;
+    const res = resultMap.get(stepKey);
+    if (res) return { status: res.status, duration_ms: res.duration_ms };
+    return null;
+  }
 
   return (
     <div className="space-y-3">
@@ -79,6 +92,7 @@ export function WorkflowGraph({
                     if (!step) return null;
                     const selected = selectedStepKey === step.step_key;
                     const blocked = step.planning_status === "blocked_by_policy";
+                    const execBadge = getExecBadge(step.step_key);
 
                     return (
                       <button
@@ -122,17 +136,29 @@ export function WorkflowGraph({
                           <span
                             className={cn(
                               "rounded-[4px] px-1.5 py-0.5 font-mono uppercase",
-                              step.risk_level === "high"
-                                ? "bg-[#B63E3E]/10 text-[#B63E3E]"
-                                : step.risk_level === "medium"
-                                  ? "bg-[#9A681C]/10 text-[#9A681C]"
-                                  : "bg-[#287451]/10 text-[#287451]"
+                              execBadge
+                                ? execBadge.status === "succeeded"
+                                  ? "bg-[#287451]/15 text-[#287451]"
+                                  : execBadge.status === "running"
+                                    ? "bg-[#326D91]/15 text-[#326D91]"
+                                    : execBadge.status === "failed"
+                                      ? "bg-[#B63E3E]/15 text-[#B63E3E]"
+                                      : "bg-[#65736F]/15 text-[#65736F]"
+                                : step.risk_level === "high"
+                                  ? "bg-[#B63E3E]/10 text-[#B63E3E]"
+                                  : step.risk_level === "medium"
+                                    ? "bg-[#9A681C]/10 text-[#9A681C]"
+                                    : "bg-[#287451]/10 text-[#287451]"
                             )}
                           >
-                            {step.risk_level} risk
+                            {execBadge ? execBadge.status : `${step.risk_level} risk`}
                           </span>
                           <span className="font-mono text-[#65736F]">
-                            {step.is_read_only ? "read-only" : "mutation"}
+                            {execBadge && execBadge.duration_ms !== null && execBadge.duration_ms !== undefined
+                              ? `${execBadge.duration_ms}ms`
+                              : step.is_read_only
+                                ? "read-only"
+                                : "mutation"}
                           </span>
                         </div>
                       </button>

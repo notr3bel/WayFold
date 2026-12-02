@@ -1,6 +1,9 @@
 import { createClient } from "@/lib/supabase/client";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
+  /\/$/,
+  ""
+);
 
 export class ApiError extends Error {
   status: number;
@@ -16,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-async function getAccessToken(): Promise<string> {
+export async function getAccessToken(): Promise<string> {
   const supabase = createClient();
   const {
     data: { session },
