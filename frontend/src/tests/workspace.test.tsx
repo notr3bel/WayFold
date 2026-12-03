@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OverviewView } from "@/components/dashboard/overview-view";
 import { AuditTrailView } from "@/features/audit/audit-trail-view";
+import { IntelligenceStudioView } from "@/features/intelligence/intelligence-studio-view";
 import { LoginForm } from "@/features/auth/login-form";
 import { SettingsView } from "@/features/auth/settings-view";
 import { ThemeSwitcher } from "@/components/shared/theme-switcher";
@@ -1125,5 +1126,120 @@ describe("Milestone 5 Recovery, Audit Trail & Performance Insights", () => {
     expect(screen.getByText(/no executed workflows recorded yet/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /inspect/i }));
     expect(await screen.findByText(/sanitized technical metadata/i)).toBeInTheDocument();
+  });
+});
+
+describe("Milestone 6.2 Intelligence Studio", () => {
+  it("renders Engine Overview, filters Capability Explorer for VIEWER, and runs plan-only Intent Playground", async () => {
+    vi.spyOn(intentsApi, "getStudioMetadata").mockResolvedValue({
+      engine: {
+        registered_action_count: 15,
+        supported_intent_count: 15,
+        effective_role: "VIEWER",
+        max_workflow_steps: 10,
+        max_workflow_edges: 20,
+        execution_strategy: "Topological wave DAG execution",
+        approval_controlled_count: 1,
+        available_action_count: 9,
+      },
+      capabilities: [
+        {
+          action_id: "query_transactions",
+          name: "Query Transactions",
+          description: "Filter and paginate tenant transactions.",
+          domain: "Transactions",
+          allowed_roles: ["ADMIN", "ANALYST", "OPERATOR", "VIEWER"],
+          available_for_current_role: true,
+          restriction_reason: null,
+          risk_level: "low",
+          is_read_only: true,
+          requires_approval: false,
+          required_artifacts: [],
+          produced_artifacts: ["transaction_set"],
+          supported_views: ["transactions_table"],
+          estimated_db_round_trips: 2,
+          idempotent: true,
+          retry_safe: true,
+          max_attempts: 3,
+          fallback_action_id: null,
+          execution_enabled: true,
+        },
+        {
+          action_id: "generate_report",
+          name: "Generate Report Snapshot",
+          description: "Persist an analytical report snapshot.",
+          domain: "Reports",
+          allowed_roles: ["ADMIN", "ANALYST", "OPERATOR"],
+          available_for_current_role: false,
+          restriction_reason: "Requires ADMIN, ANALYST, OPERATOR role. Current role 'VIEWER' is not permitted to invoke this capability.",
+          risk_level: "medium",
+          is_read_only: false,
+          requires_approval: true,
+          required_artifacts: ["revenue_summary"],
+          produced_artifacts: ["report_record"],
+          supported_views: ["report_snapshot_card"],
+          estimated_db_round_trips: 2,
+          idempotent: false,
+          retry_safe: false,
+          max_attempts: 1,
+          fallback_action_id: null,
+          execution_enabled: true,
+        },
+      ],
+    });
+
+    const executeSpy = vi.spyOn(intentsApi, "executeWorkflow");
+    vi.spyOn(intentsApi, "plan").mockResolvedValue({
+      outcome: "denied",
+      message: "Authorization denied for VIEWER role.",
+      plan: null,
+      clarification: null,
+      unsupported_capabilities: [],
+      denied_reasons: ["Role 'VIEWER' is not permitted to plan 'Generate Report Snapshot' (generate_report)."],
+    });
+    vi.spyOn(intentsApi, "listWorkflows").mockResolvedValue({
+      items: [],
+      pagination: {
+        page: 1,
+        page_size: 5,
+        total_items: 0,
+        total_pages: 0,
+      },
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <IntelligenceStudioView />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText("Registry & Policy Metadata")).toBeInTheDocument();
+    expect(screen.getByText("VIEWER")).toBeInTheDocument();
+
+    // Switch to Capability Explorer
+    fireEvent.click(screen.getByRole("tab", { name: /capability explorer/i }));
+    expect(await screen.findByText("Generate Report Snapshot")).toBeInTheDocument();
+    expect(screen.getByText(/Current role 'VIEWER' is not permitted/i)).toBeInTheDocument();
+
+    // Search filter
+    fireEvent.change(screen.getByLabelText(/search capabilities/i), {
+      target: { value: "Query Transactions" },
+    });
+    expect(screen.getByText("Query Transactions")).toBeInTheDocument();
+    expect(screen.queryByText("Generate Report Snapshot")).not.toBeInTheDocument();
+
+    // Switch to Intent Playground and test denied plan-only behavior
+    fireEvent.click(screen.getByRole("tab", { name: /intent playground/i }));
+    fireEvent.change(screen.getByLabelText(/business objective for intent playground/i), {
+      target: { value: "Generate a revenue report for the previous calendar month." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /compile & plan/i }));
+    expect(await screen.findByText(/Authorization Denied by PolicyEngine/i)).toBeInTheDocument();
+    expect(executeSpy).not.toHaveBeenCalled();
+
+    // Switch to Execution & Recovery
+    fireEvent.click(screen.getByRole("tab", { name: /execution & recovery/i }));
+    expect(await screen.findByText(/Execution Verification vs\. Evidence Confidence/i)).toBeInTheDocument();
   });
 });

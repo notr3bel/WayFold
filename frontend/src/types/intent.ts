@@ -396,3 +396,49 @@ export interface WorkflowInsightsResponse {
   sample_window_limit?: number;
   definitions?: Record<string, string>;
 }
+
+export type StudioCapabilityDomain =
+  | "Transactions"
+  | "Customers"
+  | "Products"
+  | "Revenue analytics"
+  | "Reports"
+  | "Workspace composition";
+
+export interface StudioEngineMetadata {
+  registered_action_count: number;
+  supported_intent_count: number;
+  effective_role: string;
+  max_workflow_steps: number;
+  max_workflow_edges: number;
+  execution_strategy: string;
+  approval_controlled_count: number;
+  available_action_count: number;
+}
+
+export interface StudioCapabilityItem {
+  action_id: string;
+  name: string;
+  description: string;
+  domain: StudioCapabilityDomain;
+  allowed_roles: string[];
+  available_for_current_role: boolean;
+  restriction_reason: string | null;
+  risk_level: RiskLevel;
+  is_read_only: boolean;
+  requires_approval: boolean;
+  required_artifacts: string[];
+  produced_artifacts: string[];
+  supported_views: string[];
+  estimated_db_round_trips: number;
+  idempotent: boolean;
+  retry_safe: boolean;
+  max_attempts: number;
+  fallback_action_id: string | null;
+  execution_enabled: boolean;
+}
+
+export interface IntelligenceStudioMetadataResponse {
+  engine: StudioEngineMetadata;
+  capabilities: StudioCapabilityItem[];
+}

@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowLeftRight,
   Bell,
+  BrainCircuit,
   Building2,
   ChevronRight,
   FileBarChart2,
@@ -50,6 +51,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "INTELLIGENCE",
     items: [
+      { label: "Intelligence Studio", href: "/intelligence", icon: BrainCircuit },
       { label: "Workflows", href: "/workflows", icon: GitBranch },
       { label: "Audit Trail", href: "/audit-trail", icon: ShieldCheck },
     ],
@@ -66,6 +68,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/customers": "Customers",
   "/products": "Products",
   "/reports": "Reports",
+  "/intelligence": "Intelligence Studio",
   "/workflows": "Workflows",
   "/audit-trail": "Audit Trail",
   "/settings": "Settings",

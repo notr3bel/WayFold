@@ -245,3 +245,51 @@ class AdaptiveWorkspaceResponse(BaseModel):
     artifacts: dict[str, dict[str, Any]]
     plan: WorkflowPlanDetail
     execution: WorkflowExecutionResponse
+
+
+StudioCapabilityDomain = Literal[
+    "Transactions",
+    "Customers",
+    "Products",
+    "Revenue analytics",
+    "Reports",
+    "Workspace composition",
+]
+
+
+class StudioEngineMetadata(BaseModel):
+    registered_action_count: int
+    supported_intent_count: int
+    effective_role: OrgRole
+    max_workflow_steps: int
+    max_workflow_edges: int
+    execution_strategy: str
+    approval_controlled_count: int
+    available_action_count: int
+
+
+class StudioCapabilityItem(BaseModel):
+    action_id: str
+    name: str
+    description: str
+    domain: StudioCapabilityDomain
+    allowed_roles: list[OrgRole]
+    available_for_current_role: bool
+    restriction_reason: str | None = None
+    risk_level: RiskLevel
+    is_read_only: bool
+    requires_approval: bool
+    required_artifacts: list[str]
+    produced_artifacts: list[str]
+    supported_views: list[str]
+    estimated_db_round_trips: int
+    idempotent: bool
+    retry_safe: bool
+    max_attempts: int
+    fallback_action_id: str | None = None
+    execution_enabled: bool
+
+
+class IntelligenceStudioMetadataResponse(BaseModel):
+    engine: StudioEngineMetadata
+    capabilities: list[StudioCapabilityItem]

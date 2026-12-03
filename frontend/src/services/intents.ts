@@ -6,6 +6,7 @@ import type {
   AuditLogListResponse,
   DemoFaultCapabilities,
   DemoFaultConfig,
+  IntelligenceStudioMetadataResponse,
   IntentPlanResponse,
   WorkflowApprovalResponse,
   WorkflowCancelResponse,
@@ -80,6 +81,9 @@ export const intentsApi = {
 
   getDemoFaultCapabilities: () =>
     apiFetch<DemoFaultCapabilities>("/workflows/capabilities/demo-faults"),
+
+  getStudioMetadata: () =>
+    apiFetch<IntelligenceStudioMetadataResponse>("/intents/studio-metadata"),
 
   getWorkflowAudit: (id: string) => apiFetch<AuditLogItem[]>(`/workflows/${id}/audit`),
 
