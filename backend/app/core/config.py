@@ -89,6 +89,17 @@ class Settings(BaseSettings):
     WORKFLOW_EXECUTION_TIMEOUT_SECONDS: float = Field(default=30.0, ge=5.0, le=120.0)
     PLAN_TTL_HOURS: int = Field(default=24, ge=1, le=168)
 
+    # Recovery, Durable Execution & Demo Fault Injection (Milestone 5)
+    RETRY_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=5)
+    RETRY_INITIAL_BACKOFF_MS: int = Field(default=250, ge=10, le=5000)
+    RETRY_BACKOFF_MULTIPLIER: float = Field(default=2.0, ge=1.0, le=4.0)
+    RETRY_MAX_BACKOFF_MS: int = Field(default=2000, ge=50, le=10000)
+    RETRY_MAX_JITTER_MS: int = Field(default=100, ge=0, le=1000)
+    EXECUTION_LEASE_SECONDS: int = Field(default=45, ge=5, le=300)
+    CHECKPOINT_FRESHNESS_SECONDS: int = Field(default=3600, ge=60, le=86400)
+    ENABLE_DEMO_FAILURE_INJECTION: bool = False
+    DEMO_ORGANIZATION_SLUG: str = Field(default="spectov-ops")
+
     @field_validator("SUPABASE_URL")
     @classmethod
     def normalize_supabase_url(cls, v: str) -> str:
@@ -126,6 +137,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"RUNTIME_DATABASE_URL cannot use privileged role '{parsed_user}' in production."
                 )
+            if self.ENABLE_DEMO_FAILURE_INJECTION:
+                raise ValueError("ENABLE_DEMO_FAILURE_INJECTION cannot be enabled in production.")
         if not self.RUNTIME_DATABASE_URL and not self.DATABASE_URL:
             raise ValueError("Either RUNTIME_DATABASE_URL or DATABASE_URL must be configured.")
         return self

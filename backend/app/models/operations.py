@@ -59,8 +59,9 @@ class WorkflowRun(Base, TimestampMixin):
             "organization_id", "idempotency_key", name="uq_workflow_runs_org_idempotency"
         ),
         CheckConstraint(
-            "status IN ('planned', 'awaiting_approval', 'running', "
-            "'completed', 'partially_completed', 'failed', 'cancelled', 'expired')",
+            "status IN ('planned', 'awaiting_approval', 'running', 'recovering', "
+            "'interrupted', 'completed', 'partially_completed', 'failed', "
+            "'cancelled', 'rejected', 'expired')",
             name="valid_workflow_status",
         ),
         Index("ix_workflow_runs_org_created", "organization_id", "created_at"),
@@ -115,6 +116,18 @@ class WorkflowRun(Base, TimestampMixin):
     approval_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     approval_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
+    # Milestone 5 Durable Execution Ownership, Lease & Observability
+    execution_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    execution_generation: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    recovery_metadata_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    observability_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
     steps: Mapped[list["WorkflowStep"]] = relationship(
         back_populates="workflow_run",
         cascade="all, delete-orphan",
@@ -136,7 +149,7 @@ class WorkflowStep(Base, TimestampMixin):
         ),
         CheckConstraint("step_index >= 0", name="non_negative_step_index"),
         CheckConstraint(
-            "status IN ('pending', 'running', 'succeeded', 'failed', 'skipped', 'cancelled')",
+            "status IN ('pending', 'running', 'retrying', 'succeeded', 'failed', 'skipped', 'cancelled')",
             name="valid_workflow_step_status",
         ),
         Index("ix_workflow_steps_org_run", "organization_id", "workflow_run_id"),
@@ -164,6 +177,9 @@ class WorkflowStep(Base, TimestampMixin):
     verification_notes_json: Mapped[list | None] = mapped_column(JSON, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    params_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    recovery_metadata_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     workflow_run: Mapped["WorkflowRun"] = relationship(
         back_populates="steps",
@@ -176,6 +192,13 @@ class AuditLog(Base):
     __table_args__ = (
         Index("ix_audit_logs_org_created", "organization_id", "created_at"),
         Index("ix_audit_logs_org_action", "organization_id", "action"),
+        Index(
+            "ix_audit_logs_org_resource_created",
+            "organization_id",
+            "resource_type",
+            "resource_id",
+            "created_at",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)

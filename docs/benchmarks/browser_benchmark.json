@@ -1,0 +1,33 @@
+{
+  "generated_at_utc": "2026-12-02T15:33:41.967Z",
+  "environment": "playwright-mode-a-deterministic",
+  "measurements": [
+    {
+      "scenario": "Scenario A — Transaction Failure Investigation (Capability Expansion)",
+      "manual_interactions": null,
+      "intent_interactions": 3,
+      "interaction_reduction_pct": null,
+      "manual_duration_ms": null,
+      "intent_duration_ms": 573,
+      "notes": "Manual UI lacks automated root-cause & affected-customer correlation; classified as capability expansion."
+    },
+    {
+      "scenario": "Scenario B — Product Comparison",
+      "manual_interactions": 6,
+      "intent_interactions": 3,
+      "interaction_reduction_pct": 50,
+      "manual_duration_ms": 209,
+      "intent_duration_ms": 476,
+      "notes": "Automated browser timing (not human task time) on deterministic Mode A dataset."
+    },
+    {
+      "scenario": "Scenario C — Revenue Report Generation",
+      "manual_interactions": 5,
+      "intent_interactions": 4,
+      "interaction_reduction_pct": 20,
+      "manual_duration_ms": 85,
+      "intent_duration_ms": 586,
+      "notes": "Includes mandatory approval step in intent-native interaction count."
+    }
+  ]
+}

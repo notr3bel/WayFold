@@ -4,10 +4,12 @@ from typing import Any
 from uuid import UUID
 
 from app.api.v1.deps import get_current_context
+from app.core.config import get_settings
 from app.core.exceptions import AppException
-from app.core.security import CurrentContext
+from app.core.security import CurrentContext, OrgRole
 from app.db.session import get_db_session
 from app.execution.executor import WorkflowExecutor
+from app.models.organization import Organization
 from app.repositories.workflow_repository import WorkflowRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.workflow import (
@@ -25,6 +27,7 @@ from app.schemas.workflow import (
 from app.services.workflow_service import WorkflowService
 from fastapi import APIRouter, Body, Depends, Query, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
@@ -124,8 +127,52 @@ async def execute_workflow(
         ctx,
         workflow_id,
         idempotency_key=payload.idempotency_key if payload else None,
+        demo_fault_injection=payload.demo_fault_injection if payload else None,
         correlation_id=correlation_id,
     )
+
+
+@router.post("/{workflow_id}/resume", response_model=WorkflowExecutionResponse)
+async def resume_workflow(
+    workflow_id: UUID,
+    request: Request,
+    payload: ExecuteWorkflowRequest | None = Body(default=None),
+    ctx: CurrentContext = Depends(get_current_context),
+    executor: WorkflowExecutor = Depends(_get_executor),
+) -> WorkflowExecutionResponse:
+    correlation_id = getattr(request.state, "correlation_id", None)
+    return await executor.resume_workflow(
+        ctx,
+        workflow_id,
+        demo_fault_injection=payload.demo_fault_injection if payload else None,
+        correlation_id=correlation_id,
+    )
+
+
+@router.get("/capabilities/demo-faults")
+async def get_demo_fault_capabilities(
+    ctx: CurrentContext = Depends(get_current_context),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, Any]:
+    settings = get_settings()
+    if not settings.ENABLE_DEMO_FAILURE_INJECTION or ctx.role != OrgRole.ADMIN:
+        return {"enabled": False, "scenarios": []}
+    org_slug = (
+        await session.execute(
+            select(Organization.slug).where(Organization.id == ctx.organization_id)
+        )
+    ).scalar_one_or_none()
+    if org_slug != settings.DEMO_ORGANIZATION_SLUG:
+        return {"enabled": False, "scenarios": []}
+    return {
+        "enabled": True,
+        "scenarios": [
+            "transient_timeout",
+            "permanent_failure",
+            "fallback_trigger",
+            "simulated_interruption",
+        ],
+    }
 
 
 @router.get("/{workflow_id}/execution", response_model=WorkflowExecutionResponse)
@@ -166,6 +213,7 @@ async def stream_execute_workflow(
     """Authenticated SSE stream emitting real workflow execution progress events."""
     correlation_id = getattr(request.state, "correlation_id", None)
     idempotency_key = payload.idempotency_key if payload else None
+    demo_fault = payload.demo_fault_injection if payload else None
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=64)
 
     async def _push_event(ev: dict[str, Any]) -> None:
@@ -190,6 +238,7 @@ async def stream_execute_workflow(
                 ctx,
                 workflow_id,
                 idempotency_key=idempotency_key,
+                demo_fault_injection=demo_fault,
                 correlation_id=correlation_id,
                 event_callback=_push_event,
             )

@@ -25,4 +25,7 @@ class ActionDefinition:
     execution_enabled: bool
     supported_views: tuple[str, ...]
     timeout_seconds: float = 10.0
+    max_attempts: int = 3
+    fallback_action_id: str | None = None
+    checkpoint_freshness_seconds: int = 3600
     verification_strategy: str = "schema_and_tenant_invariants"

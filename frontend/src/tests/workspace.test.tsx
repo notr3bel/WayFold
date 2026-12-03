@@ -5,8 +5,11 @@ import { StrictMode, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OverviewView } from "@/components/dashboard/overview-view";
+import { AuditTrailView } from "@/features/audit/audit-trail-view";
 import { LoginForm } from "@/features/auth/login-form";
 import { IntentCommandBar } from "@/features/intents/intent-command-bar";
+import { PerformanceInsightsCard } from "@/features/intents/performance-insights-card";
+import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-panel";
 import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { WorkflowsView } from "@/features/intents/workflows-view";
 import { AdaptiveWorkspaceView } from "@/features/workspace/adaptive-workspace-view";
@@ -839,5 +842,213 @@ describe("AdaptiveWorkspaceView & ComponentRegistry", () => {
     expect(validateTrustedExportUrl("/api/v1/reports/../users/export.csv", "http://localhost:8000")).toBeNull();
     expect(validateTrustedExportUrl("/api/v1/reports/export", "http://localhost:8000")).toBeNull();
     expect(validateTrustedExportUrl("/api/v1/reports/export.csv?evil=1", "http://localhost:8000")).toBeNull();
+  });
+});
+
+describe("Milestone 5 Recovery, Audit Trail & Performance Insights", () => {
+  it("renders recovered workflow summary, preserved attempt history, and resume button", () => {
+    const onResumeMock = vi.fn();
+    render(
+      <WorkflowExecutionPanel
+        execution={{
+          workflow_id: "wf-rec-1",
+          objective: "Investigate failed transactions",
+          status: "completed",
+          plan_version: "1.0",
+          plan_digest: "abc",
+          risk_level: "low",
+          requires_approval: false,
+          approval_status: "not_required",
+          approved_by: null,
+          approved_at: null,
+          execution_attempt_id: "att-1",
+          can_resume: false,
+          started_at: "2026-12-02T10:00:00Z",
+          completed_at: "2026-12-02T10:00:01Z",
+          execution_duration_ms: 120,
+          verification_status: "passed",
+          result_summary: "2/2 action(s) succeeded in 120ms",
+          error_code: null,
+          error_message: null,
+          recovery_summary: {
+            recovered: true,
+            recovered_failures: 1,
+            retry_attempts: 1,
+            fallback_count: 1,
+            checkpoint_reuse_count: 1,
+          },
+          steps: [
+            {
+              step_key: "step_0",
+              step_index: 0,
+              action_id: "analyze_failures",
+              action_name: "Analyze Failure Patterns",
+              status: "succeeded",
+              risk_level: "medium",
+              is_read_only: true,
+              depends_on: [],
+              started_at: "2026-12-02T10:00:00Z",
+              completed_at: "2026-12-02T10:00:01Z",
+              duration_ms: 80,
+              verification_status: "passed",
+              verification_notes: ["Verified"],
+              error_code: null,
+              error_message: null,
+              attempt_count: 2,
+              recovery_metadata: {
+                recovered: true,
+                fallback_used: true,
+                fallback_action_id: "analyze_failures_fallback",
+                attempt_history: [
+                  { attempt: 1, error_code: "ACTION_TIMEOUT", message: "Timed out on attempt 1" },
+                ],
+              },
+              output_artifact: null,
+            },
+          ],
+          workspace_contract: null,
+        }}
+      />
+    );
+
+    expect(screen.getByText(/workflow recovered successfully/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 attempts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Fallback: analyze_failures_fallback/i)).toBeInTheDocument();
+    expect(screen.getByText(/Timed out on attempt 1/i)).toBeInTheDocument();
+
+    render(
+      <WorkflowExecutionPanel
+        onResume={onResumeMock}
+        execution={{
+          workflow_id: "wf-int-1",
+          objective: "Interrupted workflow",
+          status: "interrupted",
+          plan_version: "1.0",
+          plan_digest: "abc",
+          risk_level: "low",
+          requires_approval: false,
+          approval_status: "not_required",
+          approved_by: null,
+          approved_at: null,
+          execution_attempt_id: "att-2",
+          can_resume: true,
+          started_at: "2026-12-02T10:00:00Z",
+          completed_at: null,
+          execution_duration_ms: null,
+          verification_status: null,
+          result_summary: null,
+          error_code: "SIMULATED_INTERRUPTION",
+          error_message: "Interrupted",
+          steps: [],
+          workspace_contract: null,
+        }}
+      />
+    );
+
+    const resumeBtn = screen.getByRole("button", { name: /resume workflow/i });
+    fireEvent.click(resumeBtn);
+    expect(onResumeMock).toHaveBeenCalledTimes(1);
+
+    // Non-resumable permanent failure hides Resume Workflow and shows backend reason
+    render(
+      <WorkflowExecutionPanel
+        onResume={onResumeMock}
+        execution={{
+          workflow_id: "wf-perm-1",
+          objective: "Permanent failure workflow",
+          status: "failed",
+          plan_version: "1.0",
+          plan_digest: "abc",
+          risk_level: "low",
+          requires_approval: false,
+          approval_status: "not_required",
+          approved_by: null,
+          approved_at: null,
+          execution_attempt_id: "att-3",
+          can_resume: false,
+          recovery_ineligibility_reason:
+            "Permanent failure (SIMULATED_PERMANENT_FAILURE) cannot be resumed; start a fresh workflow instead.",
+          started_at: "2026-12-02T10:00:00Z",
+          completed_at: "2026-12-02T10:00:01Z",
+          execution_duration_ms: 15,
+          verification_status: "failed",
+          result_summary: "0/4 action(s) succeeded",
+          error_code: "SIMULATED_PERMANENT_FAILURE",
+          error_message: "Synthetic permanent failure",
+          steps: [],
+          workspace_contract: null,
+        }}
+      />
+    );
+    expect(screen.getAllByRole("button", { name: /resume workflow/i })).toHaveLength(1);
+    expect(screen.getByText(/start a fresh workflow instead/i)).toBeInTheDocument();
+  });
+
+  it("renders AuditTrailView summary, rows, and detail dialog, plus PerformanceInsightsCard empty state", async () => {
+    vi.spyOn(intentsApi, "listAuditLogs").mockResolvedValue({
+      items: [
+        {
+          id: "aud-1",
+          organization_id: "org-1",
+          actor_user_id: "usr-1",
+          actor_email: "admin@wayfold.example",
+          action: "workflow.resumed",
+          resource_type: "workflow_run",
+          resource_id: "wf-12345678-0000-0000-0000-000000000000",
+          correlation_id: "corr-1",
+          outcome: "info",
+          metadata: { reused_checkpoints: ["step_0"] },
+          created_at: "2026-12-02T10:00:00Z",
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      summary: {
+        total_events: 1,
+        success_count: 0,
+        failure_count: 0,
+        recovery_count: 1,
+      },
+    });
+    vi.spyOn(intentsApi, "getWorkflowInsights").mockResolvedValue({
+      standard_workflows: {
+        total_workflows: 0,
+        executed_workflows: 0,
+        completed_workflows: 0,
+        success_rate_pct: null,
+        recovered_workflows: 0,
+        recovery_success_rate_pct: null,
+        median_execution_ms: null,
+        median_planning_ms: null,
+        total_retry_attempts: 0,
+        total_checkpoint_reuses: 0,
+      },
+      simulated_fault_experiments: {
+        total_workflows: 0,
+        executed_workflows: 0,
+        completed_workflows: 0,
+        success_rate_pct: null,
+        recovered_workflows: 0,
+        recovery_success_rate_pct: null,
+        median_execution_ms: null,
+        median_planning_ms: null,
+        total_retry_attempts: 0,
+        total_checkpoint_reuses: 0,
+      },
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuditTrailView />
+        <PerformanceInsightsCard />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText("workflow.resumed")).toBeInTheDocument();
+    expect(screen.getByText(/no executed workflows recorded yet/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /inspect/i }));
+    expect(await screen.findByText(/sanitized technical metadata/i)).toBeInTheDocument();
   });
 });

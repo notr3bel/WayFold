@@ -2,11 +2,16 @@ import { API_BASE, ApiError, apiFetch, getAccessToken } from "@/services/api-cli
 import type { PaginatedResponse } from "@/types/api";
 import type {
   AdaptiveWorkspaceResponse,
+  AuditLogItem,
+  AuditLogListResponse,
+  DemoFaultCapabilities,
+  DemoFaultConfig,
   IntentPlanResponse,
   WorkflowApprovalResponse,
   WorkflowCancelResponse,
   WorkflowExecutionEvent,
   WorkflowExecutionResponse,
+  WorkflowInsightsResponse,
   WorkflowListItem,
   WorkflowPlanDetail,
 } from "@/types/intent";
@@ -52,11 +57,44 @@ export const intentsApi = {
       body: JSON.stringify({ reason: reason ?? null }),
     }),
 
-  executeWorkflow: (id: string, idempotency_key?: string) =>
+  executeWorkflow: (
+    id: string,
+    idempotency_key?: string,
+    demo_fault_injection?: DemoFaultConfig | null
+  ) =>
     apiFetch<WorkflowExecutionResponse>(`/workflows/${id}/execute`, {
       method: "POST",
-      body: JSON.stringify({ idempotency_key: idempotency_key ?? null }),
+      body: JSON.stringify({
+        idempotency_key: idempotency_key ?? null,
+        demo_fault_injection: demo_fault_injection ?? null,
+      }),
     }),
+
+  resumeWorkflow: (id: string, demo_fault_injection?: DemoFaultConfig | null) =>
+    apiFetch<WorkflowExecutionResponse>(`/workflows/${id}/resume`, {
+      method: "POST",
+      body: JSON.stringify({
+        demo_fault_injection: demo_fault_injection ?? null,
+      }),
+    }),
+
+  getDemoFaultCapabilities: () =>
+    apiFetch<DemoFaultCapabilities>("/workflows/capabilities/demo-faults"),
+
+  getWorkflowAudit: (id: string) => apiFetch<AuditLogItem[]>(`/workflows/${id}/audit`),
+
+  getWorkflowInsights: () =>
+    apiFetch<WorkflowInsightsResponse>("/workflows/insights/summary"),
+
+  listAuditLogs: (params: {
+    page: number;
+    page_size: number;
+    action?: string;
+    outcome?: string;
+    workflow_id?: string;
+  }) => apiFetch<AuditLogListResponse>("/audit-logs", { params }),
+
+  getAuditLog: (id: string) => apiFetch<AuditLogItem>(`/audit-logs/${id}`),
 
   getWorkflowExecution: (id: string) =>
     apiFetch<WorkflowExecutionResponse>(`/workflows/${id}/execution`),
@@ -71,6 +109,7 @@ export const intentsApi = {
     id: string,
     options: {
       idempotency_key?: string;
+      demo_fault_injection?: DemoFaultConfig | null;
       onEvent: (event: WorkflowExecutionEvent) => void;
       signal?: AbortSignal;
     }
@@ -82,7 +121,10 @@ export const intentsApi = {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ idempotency_key: options.idempotency_key ?? null }),
+      body: JSON.stringify({
+        idempotency_key: options.idempotency_key ?? null,
+        demo_fault_injection: options.demo_fault_injection ?? null,
+      }),
       signal: options.signal,
     });
 

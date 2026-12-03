@@ -106,7 +106,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.refresh();
   }
 
-  const pageTitle = ROUTE_TITLES[pathname] ?? "Workspace";
+  const pageTitle =
+    ROUTE_TITLES[pathname] ??
+    (pathname.startsWith("/workflows/") ? "Adaptive Workspace" : "Overview");
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-white">
@@ -223,11 +225,30 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
-              <span className="hidden text-[#65736F] sm:inline">Workspace</span>
+              <Link
+                href="/"
+                className="hidden text-[#65736F] hover:text-[#173E43] sm:inline"
+              >
+                Wayfold
+              </Link>
               <ChevronRight
                 className="hidden h-3.5 w-3.5 text-[#65736F] sm:inline"
                 aria-hidden="true"
               />
+              {pathname.startsWith("/workflows/") ? (
+                <>
+                  <Link
+                    href="/workflows"
+                    className="hidden text-[#65736F] hover:text-[#173E43] sm:inline"
+                  >
+                    Workflows
+                  </Link>
+                  <ChevronRight
+                    className="hidden h-3.5 w-3.5 text-[#65736F] sm:inline"
+                    aria-hidden="true"
+                  />
+                </>
+              ) : null}
               <span className="truncate font-heading font-semibold text-[#243337]">
                 {pageTitle}
               </span>

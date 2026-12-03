@@ -55,6 +55,7 @@ from app.schemas.artifacts import (
 )
 from pydantic import BaseModel
 from sqlalchemy import case, func, select
+from sqlalchemy.exc import IntegrityError
 
 ActionHandler = Callable[[ActionExecutionContext], Awaitable[BaseModel]]
 
@@ -231,6 +232,17 @@ async def handle_get_transaction_details(actx: ActionExecutionContext) -> Transa
 
 
 async def handle_analyze_failures(actx: ActionExecutionContext) -> FailureAnalysisResult:
+    return await _analyze_failures_impl(actx, include_events=True)
+
+
+async def handle_analyze_failures_fallback(actx: ActionExecutionContext) -> FailureAnalysisResult:
+    """Registered fallback path aggregating transaction statuses/reasons without event logs."""
+    return await _analyze_failures_impl(actx, include_events=False)
+
+
+async def _analyze_failures_impl(
+    actx: ActionExecutionContext, *, include_events: bool
+) -> FailureAnalysisResult:
     params = dict(actx.parameters)
     tx_artifact = actx.upstream_artifacts.get("transaction_set")
     if isinstance(tx_artifact, TransactionQueryResult) and tx_artifact.applied_filters:
@@ -360,36 +372,38 @@ async def handle_analyze_failures(actx: ActionExecutionContext) -> FailureAnalys
     ]
 
     # 5. Supporting TransactionEvent evidence
-    ev_stmt = (
-        select(
-            Transaction.reference,
-            Transaction.payment_gateway,
-            TransactionEvent.event_type,
-            TransactionEvent.status.label("gateway_status"),
-            TransactionEvent.message,
-            TransactionEvent.occurred_at,
+    events: list[FailureEvidenceEvent] = []
+    if include_events:
+        ev_stmt = (
+            select(
+                Transaction.reference,
+                Transaction.payment_gateway,
+                TransactionEvent.event_type,
+                TransactionEvent.status.label("gateway_status"),
+                TransactionEvent.message,
+                TransactionEvent.occurred_at,
+            )
+            .join(
+                Transaction,
+                (Transaction.id == TransactionEvent.transaction_id)
+                & (Transaction.organization_id == TransactionEvent.organization_id),
+            )
+            .where(*base_filters, Transaction.status == "failed")
+            .order_by(TransactionEvent.occurred_at.desc())
+            .limit(12)
         )
-        .join(
-            Transaction,
-            (Transaction.id == TransactionEvent.transaction_id)
-            & (Transaction.organization_id == TransactionEvent.organization_id),
-        )
-        .where(*base_filters, Transaction.status == "failed")
-        .order_by(TransactionEvent.occurred_at.desc())
-        .limit(12)
-    )
-    ev_rows = (await actx.session.execute(ev_stmt)).all()
-    events = [
-        FailureEvidenceEvent(
-            transaction_reference=r.reference,
-            payment_gateway=r.payment_gateway,
-            event_type=r.event_type,
-            gateway_status=r.gateway_status,
-            message=r.message,
-            occurred_at=r.occurred_at,
-        )
-        for r in ev_rows
-    ]
+        ev_rows = (await actx.session.execute(ev_stmt)).all()
+        events = [
+            FailureEvidenceEvent(
+                transaction_reference=r.reference,
+                payment_gateway=r.payment_gateway,
+                event_type=r.event_type,
+                gateway_status=r.gateway_status,
+                message=r.message,
+                occurred_at=r.occurred_at,
+            )
+            for r in ev_rows
+        ]
 
     # Deterministic evidence-based explanation (facts vs inferred findings)
     observed_facts: list[str] = [
@@ -440,6 +454,22 @@ async def handle_analyze_failures(actx: ActionExecutionContext) -> FailureAnalys
             "No failed transactions were observed in the selected time window."
         )
 
+    missing_evidence: list[str] = []
+    analysis_limitations: list[str] = []
+    fallback_reason: str | None = None
+    if not include_events:
+        confidence = "low"
+        fallback_reason = "Transaction gateway lifecycle events were unavailable; used transaction-level fallback aggregation."
+        missing_evidence.append(
+            "Gateway lifecycle events (transaction_events) were excluded in fallback mode."
+        )
+        analysis_limitations.append(
+            "Reduced evidence coverage: transaction failure codes indicate correlation, not definitive gateway root cause."
+        )
+        inferred_findings = [
+            "Fallback aggregation completed from transaction records only; gateway event corroboration is unavailable."
+        ]
+
     return FailureAnalysisResult(
         total_transactions_in_scope=total_tx,
         failed_transaction_count=failed_tx,
@@ -453,6 +483,10 @@ async def handle_analyze_failures(actx: ActionExecutionContext) -> FailureAnalys
         observed_facts=observed_facts,
         inferred_findings=inferred_findings,
         confidence_level=confidence,  # type: ignore[arg-type]
+        missing_evidence=missing_evidence,
+        analysis_limitations=analysis_limitations,
+        fallback_used=not include_events,
+        fallback_reason=fallback_reason,
     )
 
 
@@ -877,13 +911,24 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
     if report_type not in ("revenue_summary", "transaction_ledger", "gateway_health"):
         report_type = "revenue_summary"
 
-    idempotency_key = f"wf:{actx.workflow_id}:{actx.step_key}"
-    existing_stmt = select(Report).where(
-        Report.organization_id == org_id,
-        Report.idempotency_key == idempotency_key,
-    )
-    existing = (await actx.session.execute(existing_stmt)).scalar_one_or_none()
-    if existing is not None:
+    def _reconcile_existing(existing: Report) -> ReportResult:
+        ex_start = (
+            existing.period_start
+            if existing.period_start.tzinfo
+            else existing.period_start.replace(tzinfo=UTC)
+        )
+        ex_end = (
+            existing.period_end
+            if existing.period_end.tzinfo
+            else existing.period_end.replace(tzinfo=UTC)
+        )
+        req_start = start_date if start_date.tzinfo else start_date.replace(tzinfo=UTC)
+        req_end = end_date if end_date.tzinfo else end_date.replace(tzinfo=UTC)
+        if existing.report_type != report_type or ex_start != req_start or ex_end != req_end:
+            raise ActionExecutionError(
+                "CONFLICTING_IDEMPOTENCY_KEY",
+                "Existing committed report has conflicting parameters for this idempotency key.",
+            )
         summary = existing.summary_json or {}
         return ReportResult(
             report_id=existing.id,
@@ -898,6 +943,15 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
                 existing.period_start, existing.period_end
             ),
         )
+
+    idempotency_key = f"wf:{actx.workflow_id}:{actx.step_key}"
+    existing_stmt = select(Report).where(
+        Report.organization_id == org_id,
+        Report.idempotency_key == idempotency_key,
+    )
+    existing = (await actx.session.execute(existing_stmt)).scalar_one_or_none()
+    if existing is not None:
+        return _reconcile_existing(existing)
 
     repo = ReportRepository(actx.session)
     summary_data = await repo.get_summary(org_id, start_date, end_date)
@@ -935,8 +989,18 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
         period_end=end_date,
         summary_json=serializable_summary,
     )
-    actx.session.add(report)
-    await actx.session.flush()
+    try:
+        async with actx.session.begin_nested():
+            actx.session.add(report)
+            await actx.session.flush()
+    except IntegrityError as exc:
+        concurrent = (await actx.session.execute(existing_stmt)).scalar_one_or_none()
+        if concurrent is not None:
+            return _reconcile_existing(concurrent)
+        raise ActionExecutionError(
+            "CONFLICTING_IDEMPOTENCY_KEY",
+            "Report idempotency constraint rejected duplicate creation.",
+        ) from exc
 
     return ReportResult(
         report_id=report.id,
@@ -997,6 +1061,7 @@ ACTION_HANDLERS: dict[str, ActionHandler] = {
     "query_transactions": handle_query_transactions,
     "get_transaction_details": handle_get_transaction_details,
     "analyze_failures": handle_analyze_failures,
+    "analyze_failures_fallback": handle_analyze_failures_fallback,
     "compare_gateways": handle_compare_gateways,
     "get_affected_customers": handle_get_affected_customers,
     "query_customers": handle_query_customers,

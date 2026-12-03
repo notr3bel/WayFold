@@ -45,6 +45,43 @@ Milestone 4 transforms Wayfold into an intent-adaptive operational workspace dri
 
 ---
 
+## Milestone 5 Scope (Intelligent Failure Recovery, Durable Execution, Audit Trail, Observability & Benchmarking)
+
+Milestone 5 hardens Wayfold for resilience, explainability, and measurable operational reliability:
+
+- **Typed Failure Classification & Deterministic Retry Policy**: `failure_classifier.py` maps exceptions explicitly into `TRANSIENT_TIMEOUT`, `TRANSIENT_NETWORK`, `RATE_LIMITED`, `DATABASE_UNAVAILABLE`, `DATABASE_SERIALIZATION_CONFLICT`, `VALIDATION_FAILED`, `AUTHENTICATION_FAILED`, `AUTHORIZATION_DENIED`, `RESOURCE_NOT_FOUND`, `ARTIFACT_VERIFICATION_FAILED`, `UNSUPPORTED_ACTION`, `EXECUTION_CANCELLED`, and `INTERNAL_ERROR` without leaking stack traces or credentials. `recovery_policies.py` enforces bounded async retries (`RETRY_MAX_ATTEMPTS=3`, `250ms` initial backoff, `2x` multiplier, `2s` max backoff, bounded jitter, per-action timeout, workflow deadline, and cancellation checks).
+- **Atomic Execution Claims & Lease Fencing**: `execution_claims.py` claims runs atomically with `execution_owner`, `execution_generation` increment fencing, and `lease_expires_at` (`EXECUTION_LEASE_SECONDS=45`), preventing duplicate execution and rejecting stale owners on commit.
+- **Durable Checkpoints & Safe Resumption**: `checkpoints.py` validates persisted `WorkflowStep` artifacts (`params_digest`, `verification_status == 'passed'`, schema validation, and `CHECKPOINT_FRESHNESS_SECONDS=3600` for read-only steps; verified committed mutations are always reused). `POST /api/v1/workflows/{id}/resume` revalidates auth, role permissions, approval state, and plan integrity before resuming from checkpoints.
+- **Registered Fallback Execution & Idempotent Mutation Reconciliation**: `analyze_failures_fallback` aggregates transaction failure codes/rates when `transaction_events` is unavailable, explicitly disclosing `missing_evidence` and `analysis_limitations`. `generate_report` reconciles `(organization_id, idempotency_key)` and rejects conflicting parameters (`CONFLICTING_IDEMPOTENCY_KEY`).
+- **SSE Reconnection Safety**: On stream disconnect, the frontend checks `GET /api/v1/workflows/{id}/execution` and polls active runs before any fallback `POST /execute`.
+- **Audit Trail & Observability**: `GET /api/v1/audit-logs`, `GET /api/v1/audit-logs/{id}`, `GET /api/v1/workflows/{id}/audit`, and `GET /api/v1/workflows/insights/summary` power `/audit-trail`, the Execution Inspector timeline, and `PerformanceInsightsCard` (separating standard runs from synthetic fault experiments).
+- **Controlled Demo Failure Injection**: Disabled by default (`ENABLE_DEMO_FAILURE_INJECTION=false`); rejected at startup in `production`; restricted to `ADMIN` in `DEMO_ORGANIZATION_SLUG`.
+- **Database Migration & Grants**: Run `alembic upgrade head` (`20261202_0004`), then re-apply `backend/scripts/runtime_role.sql` as database administrator.
+- **Known Limitations**: Workflow execution and resumption remain tied to the HTTP request lifecycle (resumption is explicitly request-triggered rather than an external background daemon); Performance Insights aggregates up to the 500 most recent workflows per organization; automated Playwright benchmark timings measure deterministic browser execution rather than human task completion studies.
+
+### Windows PowerShell Verification & Benchmark Commands
+
+```powershell
+# Backend lint, tests & security
+cd backend
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\python.exe -m scripts.benchmark_recovery
+
+# Frontend checks & Playwright Mode A + Benchmark
+cd ..\frontend
+npx tsc --noEmit
+npm run lint
+npm test
+$env:E2E_LIVE="0"; $env:E2E_BACKEND_URL="http://127.0.0.1:8011"; $env:E2E_FRONTEND_URL="http://localhost:3001"
+npm run test:e2e -- --project=chromium --grep-invert "@live|@benchmark"
+npm run test:e2e -- --project=mobile-chromium --grep "@smoke" --grep-invert "@live|@benchmark"
+npx playwright test e2e/specs/benchmark.spec.ts --project=chromium
+```
+
+---
+
 ## Architecture
 
 Wayfold follows a **modular monolith** architecture:

@@ -5,15 +5,19 @@ export type WorkflowStatus =
   | "planned"
   | "awaiting_approval"
   | "running"
+  | "recovering"
+  | "interrupted"
   | "completed"
   | "partially_completed"
   | "failed"
   | "cancelled"
+  | "rejected"
   | "expired";
 
 export type StepStatus =
   | "pending"
   | "running"
+  | "retrying"
   | "succeeded"
   | "failed"
   | "skipped"
@@ -160,6 +164,16 @@ export interface WorkflowStepExecutionResult {
   verification_notes: string[];
   error_code: string | null;
   error_message: string | null;
+  attempt_count?: number;
+  recovery_metadata?: {
+    recovered?: boolean;
+    retry_attempts?: number;
+    fallback_used?: boolean;
+    fallback_action_id?: string | null;
+    simulated?: boolean;
+    attempt_history?: Array<Record<string, unknown>>;
+    recovery_recommendation?: string | null;
+  } | null;
   output_artifact: Record<string, unknown> | null;
 }
 
@@ -175,6 +189,11 @@ export interface WorkflowExecutionResponse {
   approved_by: string | null;
   approved_at: string | null;
   execution_attempt_id: string | null;
+  execution_generation?: number;
+  execution_owner?: string | null;
+  lease_expires_at?: string | null;
+  can_resume?: boolean;
+  recovery_ineligibility_reason?: string | null;
   started_at: string | null;
   completed_at: string | null;
   execution_duration_ms: number | null;
@@ -182,6 +201,28 @@ export interface WorkflowExecutionResponse {
   result_summary: string | null;
   error_code: string | null;
   error_message: string | null;
+  recovery_summary?: {
+    recovered?: boolean;
+    recovered_failures?: number;
+    retry_attempts?: number;
+    fallback_count?: number;
+    checkpoint_reuse_count?: number;
+    simulated_fault?: Record<string, unknown> | null;
+    resumed_from_checkpoint?: boolean;
+  } | null;
+  observability?: {
+    planning_latency_ms?: number | null;
+    wall_clock_execution_ms?: number;
+    sum_action_durations_ms?: number;
+    verification_latency_ms?: number;
+    recovery_latency_ms?: number;
+    retry_attempts?: number;
+    fallback_attempts?: number;
+    checkpoint_reuse_count?: number;
+    actual_db_operations?: number;
+    estimated_db_round_trips?: number;
+    outcome?: string;
+  } | null;
   steps: WorkflowStepExecutionResult[];
   workspace_contract: Record<string, unknown> | null;
 }
@@ -275,6 +316,9 @@ export interface WorkflowExecutionEvent {
   timestamp?: string;
   step_key?: string;
   action_id?: string;
+  fallback_action_id?: string;
+  attempt?: number;
+  backoff_ms?: number;
   status?: string;
   duration_ms?: number | null;
   verification_status?: VerificationStatus | null;
@@ -283,4 +327,72 @@ export interface WorkflowExecutionEvent {
   error_code?: string | null;
   error_message?: string | null;
   execution?: WorkflowExecutionResponse;
+}
+
+export type DemoFaultScenario =
+  | "transient_timeout"
+  | "permanent_failure"
+  | "fallback_trigger"
+  | "simulated_interruption";
+
+export interface DemoFaultConfig {
+  step_key: string;
+  scenario: DemoFaultScenario;
+  fail_attempts?: number;
+}
+
+export interface DemoFaultCapabilities {
+  enabled: boolean;
+  scenarios: DemoFaultScenario[];
+}
+
+export type AuditOutcome = "success" | "failure" | "warning" | "info";
+
+export interface AuditLogItem {
+  id: string;
+  organization_id: string;
+  actor_user_id: string | null;
+  actor_email: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  correlation_id: string | null;
+  outcome: AuditOutcome;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditLogSummary {
+  total_events: number;
+  success_count: number;
+  failure_count: number;
+  recovery_count: number;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  summary: AuditLogSummary;
+}
+
+export interface WorkflowInsightsBucket {
+  total_workflows: number;
+  executed_workflows: number;
+  completed_workflows: number;
+  success_rate_pct: number | null;
+  recovered_workflows: number;
+  recovery_success_rate_pct: number | null;
+  median_execution_ms: number | null;
+  median_planning_ms: number | null;
+  total_retry_attempts: number;
+  total_checkpoint_reuses: number;
+}
+
+export interface WorkflowInsightsResponse {
+  standard_workflows: WorkflowInsightsBucket;
+  simulated_fault_experiments: WorkflowInsightsBucket;
+  sample_window_limit?: number;
+  definitions?: Record<string, string>;
 }

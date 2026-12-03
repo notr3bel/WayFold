@@ -1,10 +1,13 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Terminal } from "lucide-react";
 import { useState } from "react";
 
 import { WorkflowGraph } from "@/features/intents/workflow-graph";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatUtcDateTime } from "@/lib/format";
+import { intentsApi } from "@/services/intents";
 import type { WorkflowExecutionResponse, WorkflowPlanDetail } from "@/types/intent";
 
 export function ExecutionInspector({
@@ -19,6 +22,16 @@ export function ExecutionInspector({
     plan.steps[0]?.step_key ?? null
   );
   const [showRawJson, setShowRawJson] = useState(false);
+
+  const auditTimelineQuery = useQuery({
+    queryKey: ["workflow-audit", execution.workflow_id],
+    queryFn: () => intentsApi.getWorkflowAudit(execution.workflow_id),
+    enabled: expanded,
+    retry: false,
+  });
+
+  const obs = execution.observability;
+  const rec = execution.recovery_summary;
 
   return (
     <Card className="border-[#DDE2DC] bg-white">
@@ -81,6 +94,63 @@ export function ExecutionInspector({
             onSelectStep={setSelectedStepKey}
             stepResults={execution.steps}
           />
+
+          {obs || rec ? (
+            <div className="rounded-[6px] border border-[#DDE2DC] bg-[#F5F4EF]/60 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#65736F]">
+                Observability & Recovery Telemetry
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-4">
+                <div>
+                  <span className="text-[#65736F]">Wall-clock: </span>
+                  <span>{obs?.wall_clock_execution_ms ?? execution.execution_duration_ms ?? 0}ms</span>
+                </div>
+                <div>
+                  <span className="text-[#65736F]">Sum step times: </span>
+                  <span>{obs?.sum_action_durations_ms ?? 0}ms</span>
+                </div>
+                <div>
+                  <span className="text-[#65736F]">Retries / Fallbacks: </span>
+                  <span>
+                    {rec?.retry_attempts ?? obs?.retry_attempts ?? 0} /{" "}
+                    {rec?.fallback_count ?? obs?.fallback_attempts ?? 0}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#65736F]">Checkpoints / DB Ops: </span>
+                  <span>
+                    {rec?.checkpoint_reuse_count ?? obs?.checkpoint_reuse_count ?? 0} /{" "}
+                    {obs?.actual_db_operations ?? 0}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="rounded-[6px] border border-[#DDE2DC] bg-white p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#65736F]">
+              Workflow Audit Timeline
+            </p>
+            {auditTimelineQuery.isLoading ? (
+              <p className="mt-2 text-[#65736F]">Loading audit events...</p>
+            ) : auditTimelineQuery.data && auditTimelineQuery.data.length > 0 ? (
+              <ul className="mt-2 space-y-1.5">
+                {auditTimelineQuery.data.map((ev) => (
+                  <li
+                    key={ev.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE2DC]/60 pb-1 last:border-b-0 last:pb-0"
+                  >
+                    <span className="font-mono text-[11px] text-[#243337]">{ev.action}</span>
+                    <span className="font-mono text-[10px] text-[#65736F]">
+                      {ev.outcome.toUpperCase()} • {formatUtcDateTime(ev.created_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-[#65736F]">No workflow audit events available.</p>
+            )}
+          </div>
 
           <div className="flex justify-end">
             <button

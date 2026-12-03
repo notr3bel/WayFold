@@ -1,0 +1,3 @@
+scenario,environment,sample_size,manual_interactions,intent_interactions,interaction_reduction_pct,median_duration_ms,p95_duration_ms,median_planning_ms,median_execution_ms,correctness_rate_pct,recovery_success_rate_pct,duplicate_mutation_count,notes
+Deterministic DAG Planner Microbenchmark,local-sqlite-deterministic,50,,1,,0.082,0.129,0.082,0.0,100.0,,0,Measures deterministic DAG construction and optimization without LLM network latency.
+Scenario D — Transient Failure Recovery Benchmark,local-sqlite-deterministic,5,,3,,34.946,60.181,1.0,11.0,100.0,100.0,0,Injects 1 transient timeout on query_transactions with injected zero-delay sleep; verifies retry recovery and zero unnecessary reruns.

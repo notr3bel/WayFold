@@ -138,7 +138,7 @@ jobs:
         working-directory: frontend
         env:
           E2E_PYTHON: ${{ steps.setup-python.outputs.python-path }}
-        run: npm run test:e2e -- --project=chromium
+        run: npm run test:e2e -- --project=chromium --grep-invert "@live|@benchmark"
 
       - name: Upload Playwright report on failure
         if: failure()

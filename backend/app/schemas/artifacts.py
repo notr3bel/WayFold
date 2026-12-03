@@ -130,6 +130,10 @@ class FailureAnalysisResult(BaseModel):
     observed_facts: list[str] = Field(default_factory=list)
     inferred_findings: list[str] = Field(default_factory=list)
     confidence_level: Literal["high", "medium", "low"] = "medium"
+    missing_evidence: list[str] = Field(default_factory=list)
+    analysis_limitations: list[str] = Field(default_factory=list)
+    fallback_used: bool = False
+    fallback_reason: str | None = None
 
 
 class GatewayComparisonRow(BaseModel):

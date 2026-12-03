@@ -89,6 +89,12 @@ GRANT UPDATE (
     approved_at,
     approval_status,
     approval_note,
+    execution_owner,
+    execution_generation,
+    lease_expires_at,
+    last_heartbeat_at,
+    recovery_metadata_json,
+    observability_json,
     updated_at
 ) ON public.workflow_runs TO wayfold_runtime;
 
@@ -102,6 +108,9 @@ GRANT UPDATE (
     verification_notes_json,
     error_code,
     error_message,
+    attempt_count,
+    params_digest,
+    recovery_metadata_json,
     updated_at
 ) ON public.workflow_steps TO wayfold_runtime;
 

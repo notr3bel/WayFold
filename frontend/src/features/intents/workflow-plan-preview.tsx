@@ -20,7 +20,12 @@ import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-pa
 import { formatUtcDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
-import type { WorkflowExecutionResponse, WorkflowPlanDetail } from "@/types/intent";
+import type {
+  DemoFaultConfig,
+  DemoFaultScenario,
+  WorkflowExecutionResponse,
+  WorkflowPlanDetail,
+} from "@/types/intent";
 import { WorkflowGraph } from "@/features/intents/workflow-graph";
 
 export function WorkflowPlanPreview({
@@ -45,10 +50,22 @@ export function WorkflowPlanPreview({
   const [progressText, setProgressText] = useState<string | null>(null);
   const [execError, setExecError] = useState<string | null>(null);
   const [showRawJson, setShowRawJson] = useState(false);
+  const [demoFaultEnabled, setDemoFaultEnabled] = useState(false);
+  const [demoStepKey, setDemoStepKey] = useState<string>(plan.steps[0]?.step_key ?? "");
+  const [demoScenario, setDemoScenario] = useState<DemoFaultScenario>("transient_timeout");
+  const [demoConfirmed, setDemoConfirmed] = useState(false);
+
+  const demoCapabilitiesQuery = useQuery({
+    queryKey: ["demo-fault-capabilities"],
+    queryFn: () => intentsApi.getDemoFaultCapabilities(),
+    staleTime: 60_000,
+    retry: false,
+  });
 
   const hasPersistedExecution =
     localStatus === "completed" ||
     localStatus === "partially_completed" ||
+    localStatus === "interrupted" ||
     localStatus === "failed";
 
   const persistedExecutionQuery = useQuery({
@@ -100,10 +117,15 @@ export function WorkflowPlanPreview({
   const executeMutation = useMutation({
     mutationFn: async () => {
       const idempotencyKey = `ui-${plan.workflow_id}-${plan.plan_version}`;
+      const demoConfig: DemoFaultConfig | null =
+        demoFaultEnabled && demoConfirmed && demoStepKey
+          ? { step_key: demoStepKey, scenario: demoScenario, fail_attempts: 1 }
+          : null;
       if (typeof intentsApi.streamExecuteWorkflow === "function") {
         try {
           const streamed = await intentsApi.streamExecuteWorkflow(plan.workflow_id, {
             idempotency_key: idempotencyKey,
+            demo_fault_injection: demoConfig,
             onEvent: (ev) => {
               if (ev.step_key && ev.status) {
                 const stepKey = ev.step_key;
@@ -117,17 +139,50 @@ export function WorkflowPlanPreview({
                 setProgressText(`Executing ${ev.total_steps ?? plan.steps.length} actions...`);
               } else if (ev.event_type === "step.started" && ev.action_id) {
                 setProgressText(`Running ${ev.action_id}...`);
+              } else if (ev.event_type === "retry.scheduled" && ev.action_id) {
+                setProgressText(
+                  `Retry #${ev.attempt ?? 2} scheduled for ${ev.action_id} (${ev.backoff_ms ?? 0}ms)...`
+                );
+              } else if (ev.event_type === "fallback.selected" && ev.fallback_action_id) {
+                setProgressText(`Switching to registered fallback ${ev.fallback_action_id}...`);
+              } else if (ev.event_type === "checkpoint.reused" && ev.step_key) {
+                setProgressText(`Reused verified checkpoint for ${ev.step_key}...`);
               } else if (ev.event_type === "step.completed" && ev.action_id) {
                 setProgressText(`Verified ${ev.action_id} (${ev.duration_ms ?? 0}ms)`);
+              } else if (ev.event_type === "workflow.interrupted") {
+                setProgressText("Execution interrupted; checkpoints preserved.");
               }
             },
           });
           if (streamed) return streamed;
+          const postStream = await intentsApi.getWorkflowExecution(plan.workflow_id);
+          if (postStream.status !== "planned" && postStream.status !== "awaiting_approval") {
+            return postStream;
+          }
         } catch {
-          // Fall back to standard JSON execute if streaming transport is unavailable
+          // Retrieve authoritative persisted status before any fallback execution
+          try {
+            for (let poll = 0; poll < 8; poll++) {
+              const latest = await intentsApi.getWorkflowExecution(plan.workflow_id);
+              if (
+                latest.status === "completed" ||
+                latest.status === "partially_completed" ||
+                latest.status === "failed" ||
+                latest.status === "interrupted"
+              ) {
+                return latest;
+              }
+              if (latest.status === "planned" || latest.status === "awaiting_approval") {
+                break;
+              }
+              await new Promise((r) => setTimeout(r, 400));
+            }
+          } catch {
+            // Proceed only if authoritative check confirms workflow is not yet executed
+          }
         }
       }
-      return intentsApi.executeWorkflow(plan.workflow_id, idempotencyKey);
+      return intentsApi.executeWorkflow(plan.workflow_id, idempotencyKey, demoConfig);
     },
     onSuccess: (res) => {
       setExecutionResult(res);
@@ -149,12 +204,29 @@ export function WorkflowPlanPreview({
     },
   });
 
+  const resumeMutation = useMutation({
+    mutationFn: () => intentsApi.resumeWorkflow(plan.workflow_id),
+    onSuccess: (res) => {
+      setExecutionResult(res);
+      setLocalStatus(res.status);
+      setExecError(null);
+      queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
+      queryClient.invalidateQueries({ queryKey: ["workflow-execution", plan.workflow_id] });
+      queryClient.invalidateQueries({ queryKey: ["workflow-workspace", plan.workflow_id] });
+    },
+    onError: (err: Error) => {
+      setExecError(err.message);
+    },
+  });
+
   const canModify =
     (localStatus === "planned" || localStatus === "awaiting_approval") &&
     plan.permission_outcome === "allowed";
   const needsApproval = plan.requires_approval && approvalStatus !== "approved";
   const isBusy =
     executeMutation.isPending ||
+    resumeMutation.isPending ||
     approveMutation.isPending ||
     rejectMutation.isPending ||
     cancelMutation.isPending;
@@ -396,7 +468,66 @@ export function WorkflowPlanPreview({
           </div>
         ) : null}
 
-        {activeExecution ? <WorkflowExecutionPanel execution={activeExecution} /> : null}
+        {demoCapabilitiesQuery.data?.enabled && canModify && !needsApproval ? (
+          <div className="rounded-[8px] border border-[#C36C48]/30 bg-[#C36C48]/5 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 font-medium text-[#243337]">
+                <input
+                  type="checkbox"
+                  checked={demoFaultEnabled}
+                  onChange={(e) => {
+                    setDemoFaultEnabled(e.target.checked);
+                    if (!e.target.checked) setDemoConfirmed(false);
+                  }}
+                />
+                <span>Controlled demo failure — synthetic fault injection</span>
+              </label>
+            </div>
+            {demoFaultEnabled ? (
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <select
+                  aria-label="Target action for synthetic fault"
+                  value={demoStepKey}
+                  onChange={(e) => setDemoStepKey(e.target.value)}
+                  className="h-8 rounded-[6px] border border-[#DDE2DC] bg-white px-2 text-xs text-[#243337]"
+                >
+                  {plan.steps.map((s) => (
+                    <option key={s.step_key} value={s.step_key}>
+                      {s.step_key}: {s.action_id}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Synthetic fault scenario"
+                  value={demoScenario}
+                  onChange={(e) => setDemoScenario(e.target.value as DemoFaultScenario)}
+                  className="h-8 rounded-[6px] border border-[#DDE2DC] bg-white px-2 text-xs text-[#243337]"
+                >
+                  <option value="transient_timeout">Transient timeout (auto-recover)</option>
+                  <option value="permanent_failure">Permanent failure (safe stop)</option>
+                  <option value="fallback_trigger">Fallback path trigger</option>
+                  <option value="simulated_interruption">Simulated interruption (resume)</option>
+                </select>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#243337]">
+                  <input
+                    type="checkbox"
+                    checked={demoConfirmed}
+                    onChange={(e) => setDemoConfirmed(e.target.checked)}
+                  />
+                  Confirm synthetic fault
+                </label>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {activeExecution ? (
+          <WorkflowExecutionPanel
+            execution={activeExecution}
+            onResume={() => resumeMutation.mutate()}
+            isResuming={resumeMutation.isPending}
+          />
+        ) : null}
 
         {plan.diagnostics.optimization_notes.length > 0 ? (
           <div className="rounded-[8px] border border-[#DDE2DC] bg-white px-3.5 py-2.5 text-xs text-[#65736F]">

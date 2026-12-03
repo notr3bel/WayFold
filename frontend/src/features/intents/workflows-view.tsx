@@ -14,11 +14,28 @@ import {
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PerformanceInsightsCard } from "@/features/intents/performance-insights-card";
 import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { useDebounce } from "@/hooks/use-debounce";
 import { formatUtcDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
+
+import type { WorkflowStatus } from "@/types/intent";
+
+const WORKFLOW_STATUS_OPTIONS: Array<{ value: WorkflowStatus; label: string }> = [
+  { value: "planned", label: "Planned" },
+  { value: "awaiting_approval", label: "Awaiting Approval" },
+  { value: "running", label: "Running" },
+  { value: "recovering", label: "Recovering" },
+  { value: "interrupted", label: "Interrupted" },
+  { value: "completed", label: "Completed" },
+  { value: "partially_completed", label: "Partially Completed" },
+  { value: "failed", label: "Failed" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "rejected", label: "Rejected" },
+  { value: "expired", label: "Expired" },
+];
 
 export function WorkflowsView() {
   const [page, setPage] = useState(1);
@@ -55,6 +72,8 @@ export function WorkflowsView() {
         </p>
       </div>
 
+      <PerformanceInsightsCard />
+
       <Card className="p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
           <div className="relative">
@@ -84,13 +103,11 @@ export function WorkflowsView() {
             className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
           >
             <option value="">All statuses</option>
-            <option value="planned">Planned</option>
-            <option value="awaiting_approval">Awaiting Approval</option>
-            <option value="completed">Completed</option>
-            <option value="partially_completed">Partially Completed</option>
-            <option value="failed">Failed</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="expired">Expired</option>
+            {WORKFLOW_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
         </div>
       </Card>
@@ -117,7 +134,12 @@ export function WorkflowsView() {
                       <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3">Risk</th>
                       <th className="px-5 py-3 text-right">Actions</th>
-                      <th className="px-5 py-3 text-right">Latency</th>
+                      <th
+                        className="px-5 py-3 text-right"
+                        title="Intent compilation + deterministic planning latency (ms)"
+                      >
+                        Plan Latency
+                      </th>
                       <th className="px-5 py-3 text-right">Created</th>
                       <th className="px-5 py-3 text-right">Workspace</th>
                     </tr>
@@ -171,6 +193,16 @@ export function WorkflowsView() {
                               Open
                               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                             </Link>
+                          ) : wf.status === "interrupted" ||
+                            wf.status === "failed" ||
+                            wf.status === "recovering" ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedId(wf.id)}
+                              className="font-mono text-xs font-medium text-[#173E43] hover:underline"
+                            >
+                              Inspect
+                            </button>
                           ) : (
                             <span className="font-mono text-xs text-[#65736F]">—</span>
                           )}

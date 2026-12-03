@@ -5,21 +5,30 @@ import {
   CheckCircle2,
   Clock,
   FileDown,
+  RotateCcw,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { formatCurrencyCents } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { WorkflowExecutionResponse, WorkflowStepExecutionResult } from "@/types/intent";
 
 export function WorkflowExecutionPanel({
   execution,
+  onResume,
+  isResuming = false,
 }: {
   execution: WorkflowExecutionResponse;
+  onResume?: () => void;
+  isResuming?: boolean;
 }) {
   const isSuccess = execution.status === "completed";
   const isPartial = execution.status === "partially_completed";
+  const isInterrupted = execution.status === "interrupted";
+  const rec = execution.recovery_summary;
+  const isRecovered = isSuccess && Boolean(rec?.recovered);
 
   return (
     <div className="space-y-4 rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/50 p-4">
@@ -63,9 +72,50 @@ export function WorkflowExecutionPanel({
         <p className="text-xs text-[#243337]">{execution.result_summary}</p>
       ) : null}
 
+      {isRecovered ? (
+        <div className="rounded-[6px] border border-[#287451]/30 bg-[#287451]/10 px-3 py-2 text-xs text-[#173E43]">
+          <p className="font-semibold">Workflow recovered successfully.</p>
+          <p className="mt-0.5 text-[11px] text-[#243337]">
+            Recovered failures: {rec?.recovered_failures ?? 0} • Retry attempts:{" "}
+            {rec?.retry_attempts ?? 0} • Fallbacks: {rec?.fallback_count ?? 0} • Reused
+            checkpoints: {rec?.checkpoint_reuse_count ?? 0} • Verification:{" "}
+            {execution.verification_status?.toUpperCase() ?? "PASSED"} • Duration:{" "}
+            {execution.execution_duration_ms ?? 0}ms
+          </p>
+        </div>
+      ) : null}
+
       {execution.error_message ? (
         <div className="rounded-[6px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3 py-2 text-xs text-[#B63E3E]">
           <strong>{execution.error_code ?? "ERROR"}:</strong> {execution.error_message}
+        </div>
+      ) : null}
+
+      {execution.can_resume && onResume ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#9A681C]/30 bg-[#9A681C]/10 px-3 py-2 text-xs text-[#243337]">
+          <span>
+            {execution.steps.some((s) => s.status === "succeeded")
+              ? isInterrupted
+                ? "Execution was interrupted; verified checkpoints are preserved for safe resumption."
+                : "Workflow can be safely resumed from verified checkpoints."
+              : "Workflow can be resumed; no completed checkpoints exist yet so pending actions will run."}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            onClick={onResume}
+            disabled={isResuming}
+            className="gap-1.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {isResuming ? "Resuming..." : "Resume Workflow"}
+          </Button>
+        </div>
+      ) : !execution.can_resume &&
+        execution.status === "failed" &&
+        execution.recovery_ineligibility_reason ? (
+        <div className="rounded-[6px] border border-[#DDE2DC] bg-white px-3 py-2 text-xs text-[#65736F]">
+          {execution.recovery_ineligibility_reason}
         </div>
       ) : null}
 
@@ -93,31 +143,59 @@ export function WorkflowExecutionPanel({
 }
 
 function StepExecutionRow({ step }: { step: WorkflowStepExecutionResult }) {
+  const attempts = step.recovery_metadata?.attempt_history ?? [];
   return (
-    <div className="flex flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2">
-        {step.status === "succeeded" ? (
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#287451]" />
-        ) : step.status === "failed" ? (
-          <XCircle className="h-3.5 w-3.5 shrink-0 text-[#B63E3E]" />
-        ) : (
-          <Clock className="h-3.5 w-3.5 shrink-0 text-[#65736F]" />
-        )}
-        <span className="text-xs font-medium text-[#243337]">
-          {step.step_index + 1}. {step.action_name}
-        </span>
-        <span className="font-mono text-[10px] text-[#65736F]">({step.action_id})</span>
+    <div className="space-y-1 px-3 py-2.5">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {step.status === "succeeded" ? (
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#287451]" />
+          ) : step.status === "failed" ? (
+            <XCircle className="h-3.5 w-3.5 shrink-0 text-[#B63E3E]" />
+          ) : (
+            <Clock className="h-3.5 w-3.5 shrink-0 text-[#65736F]" />
+          )}
+          <span className="text-xs font-medium text-[#243337]">
+            {step.step_index + 1}. {step.action_name}
+          </span>
+          <span className="font-mono text-[10px] text-[#65736F]">({step.action_id})</span>
+          {(step.attempt_count ?? 0) > 1 ? (
+            <span className="rounded bg-[#E6EFED] px-1.5 py-0.5 font-mono text-[10px] text-[#173E43]">
+              {step.attempt_count} attempts
+            </span>
+          ) : null}
+          {step.recovery_metadata?.fallback_used ? (
+            <span className="rounded bg-[#9A681C]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#9A681C]">
+              Fallback: {step.recovery_metadata.fallback_action_id}
+            </span>
+          ) : null}
+          {step.recovery_metadata?.simulated ? (
+            <span className="rounded bg-[#C36C48]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#C36C48]">
+              Simulated Fault
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#65736F]">
+          <span className="uppercase">{step.status}</span>
+          {step.duration_ms !== null ? <span>• {step.duration_ms}ms</span> : null}
+          {step.verification_status ? (
+            <span>• verify:{step.verification_status}</span>
+          ) : null}
+          {step.error_message ? (
+            <span className="text-[#B63E3E]">• {step.error_message}</span>
+          ) : null}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#65736F]">
-        <span className="uppercase">{step.status}</span>
-        {step.duration_ms !== null ? <span>• {step.duration_ms}ms</span> : null}
-        {step.verification_status ? (
-          <span>• verify:{step.verification_status}</span>
-        ) : null}
-        {step.error_message ? (
-          <span className="text-[#B63E3E]">• {step.error_message}</span>
-        ) : null}
-      </div>
+      {attempts.length > 0 ? (
+        <div className="ml-5 space-y-0.5 border-l-2 border-[#DDE2DC] pl-2.5 text-[11px] text-[#65736F]">
+          {attempts.map((att, idx) => (
+            <p key={`${step.step_key}-att-${idx}`}>
+              Attempt {String(att.attempt ?? idx + 1)}: {String(att.error_code ?? "FAILED")} —{" "}
+              {String(att.message ?? "")}
+            </p>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

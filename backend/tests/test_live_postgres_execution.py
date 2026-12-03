@@ -4,8 +4,10 @@ Run manually against live Supabase:
     $env:RUN_LIVE_PG_TESTS="1"; .\.venv\Scripts\pytest.exe tests/test_live_postgres_execution.py -v -s
 """
 
+import asyncio
 import os
 import time
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -13,8 +15,10 @@ from app.core.config import Settings
 from app.core.exceptions import AuthorizationError
 from app.core.security import CurrentContext, OrgRole
 from app.db.session import create_engine_from_settings, set_rls_tenant_context, set_rls_user_context
-from app.execution.errors import ApprovalRequiredError, ExecutionConflictError
+from app.execution.errors import ActionExecutionError, ApprovalRequiredError, ExecutionConflictError
+from app.execution.execution_claims import claim_workflow_execution, verify_claim_ownership
 from app.execution.executor import WorkflowExecutor
+from app.execution.handlers import ACTION_HANDLERS
 from app.intelligence.normalization import IntentNormalizer
 from app.models.operations import WorkflowRun
 from app.models.organization import Profile
@@ -329,5 +333,125 @@ async def test_live_postgres_runtime_execution_scenarios() -> None:
             fetched_wrong = await WorkflowRepository(x_session).get_workflow(fake_org_ctx, wf_b)
             assert fetched_wrong is None
         print("[Scenario E] VIEWER denial & connection reuse isolation=OK")
+    finally:
+        await runtime_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_live_postgres_concurrency_fencing_and_recovery() -> None:
+    """Verify PostgreSQL-specific atomic claims, generation fencing, fallback, and checkpoint invalidation."""
+    live_settings = Settings(_env_file=".env")
+    admin_uid = await _resolve_demo_user_id("admin@wayfold.example")
+    runtime_engine = create_engine_from_settings(live_settings)
+    factory = async_sessionmaker(
+        bind=runtime_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+    )
+    try:
+        admin_ctx = await _build_context_as_runtime(factory, admin_uid)
+        planner = DeterministicWorkflowPlanner()
+        intent = CompiledIntent(
+            intent_type=IntentType.FAILURE_INVESTIGATION,
+            primary_objective="Investigate failed transactions over last 7 days",
+            time_preset=RelativeTimePreset.LAST_7_DAYS,
+        )
+
+        # 1. Concurrent claim race: two independent sessions try to execute the same planned workflow
+        async with factory() as s:
+            await set_rls_tenant_context(s, admin_ctx.user_id, admin_ctx.organization_id)
+            norm = await IntentNormalizer(s).normalize(intent, admin_ctx.organization_id)
+            assert norm.intent is not None
+            plan_race, _ = planner.build_plan(norm.intent, admin_ctx)
+            await WorkflowRepository(s).create_workflow_plan(admin_ctx, plan_race)
+            await s.commit()
+
+        async def _try_exec() -> str:
+            async with factory() as s_exec:
+                await set_rls_tenant_context(s_exec, admin_ctx.user_id, admin_ctx.organization_id)
+                ex = WorkflowExecutor(s_exec, session_factory=factory, settings=live_settings)
+                try:
+                    res = await ex.execute_workflow(admin_ctx, plan_race.workflow_id)
+                    await s_exec.commit()
+                    return res.status
+                except ExecutionConflictError:
+                    await s_exec.rollback()
+                    return "conflict"
+
+        outcomes = await asyncio.gather(_try_exec(), _try_exec())
+        assert sorted(outcomes) == ["completed", "conflict"]
+
+        # 2. Stale owner fencing & upstream checkpoint invalidation on PostgreSQL
+        async with factory() as s:
+            await set_rls_tenant_context(s, admin_ctx.user_id, admin_ctx.organization_id)
+            norm2 = await IntentNormalizer(s).normalize(intent, admin_ctx.organization_id)
+            assert norm2.intent is not None
+            plan_fence, _ = planner.build_plan(norm2.intent, admin_ctx)
+            await WorkflowRepository(s).create_workflow_plan(admin_ctx, plan_fence)
+            await s.commit()
+
+        async with factory() as s1:
+            await set_rls_tenant_context(s1, admin_ctx.user_id, admin_ctx.organization_id)
+            c1 = await claim_workflow_execution(
+                s1,
+                workflow_id=plan_fence.workflow_id,
+                organization_id=admin_ctx.organization_id,
+                owner_id="pg-worker-1",
+                attempt_id=uuid4(),
+                idempotency_key=None,
+                lease_seconds=1,
+            )
+            assert c1 is not None
+            await s1.commit()
+
+        async with factory() as s2:
+            await set_rls_tenant_context(s2, admin_ctx.user_id, admin_ctx.organization_id)
+            c2 = await claim_workflow_execution(
+                s2,
+                workflow_id=plan_fence.workflow_id,
+                organization_id=admin_ctx.organization_id,
+                owner_id="pg-worker-2",
+                attempt_id=uuid4(),
+                idempotency_key=None,
+                lease_seconds=30,
+                allow_resume=True,
+                now=datetime.now(UTC) + timedelta(seconds=10),
+            )
+            assert c2 is not None
+            assert c2.generation > c1.generation
+            assert await verify_claim_ownership(s2, c1) is False
+            await s2.commit()
+
+        # 3. Fallback execution on live PostgreSQL
+        async with factory() as s:
+            await set_rls_tenant_context(s, admin_ctx.user_id, admin_ctx.organization_id)
+            norm3 = await IntentNormalizer(s).normalize(intent, admin_ctx.organization_id)
+            assert norm3.intent is not None
+            plan_fb, _ = planner.build_plan(norm3.intent, admin_ctx)
+            await WorkflowRepository(s).create_workflow_plan(admin_ctx, plan_fb)
+            await s.commit()
+
+        async with factory() as s_fb:
+            await set_rls_tenant_context(s_fb, admin_ctx.user_id, admin_ctx.organization_id)
+            custom_handlers = dict(ACTION_HANDLERS)
+
+            async def _trigger_fb(_actx):
+                raise ActionExecutionError(
+                    "SIMULATED_FALLBACK_TRIGGER", "Event evidence unavailable"
+                )
+
+            custom_handlers["analyze_failures"] = _trigger_fb
+            ex_fb = WorkflowExecutor(
+                s_fb, session_factory=factory, handlers=custom_handlers, settings=live_settings
+            )
+            res_fb = await ex_fb.execute_workflow(admin_ctx, plan_fb.workflow_id)
+            await s_fb.commit()
+            assert res_fb.status == "completed"
+            fb_step = next(s for s in res_fb.steps if s.action_id == "analyze_failures")
+            assert fb_step.output_artifact is not None
+            assert fb_step.output_artifact["fallback_used"] is True
+            assert fb_step.output_artifact["confidence_level"] == "low"
+            assert len(fb_step.output_artifact["missing_evidence"]) > 0
     finally:
         await runtime_engine.dispose()

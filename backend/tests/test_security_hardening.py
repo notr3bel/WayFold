@@ -182,6 +182,7 @@ def test_production_requires_runtime_database_url() -> None:
         )
 
     cfg = Settings(
+        _env_file=None,
         ENVIRONMENT="production",
         DATABASE_URL=None,
         RUNTIME_DATABASE_URL="postgresql+asyncpg://wayfold_runtime:pw@aws-0.pooler.supabase.com:5432/postgres",

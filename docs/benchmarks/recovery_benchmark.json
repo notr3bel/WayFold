@@ -1,0 +1,38 @@
+{
+  "generated_at_utc": "2026-12-02T15:22:35.519328+00:00",
+  "environment": "local-sqlite-deterministic",
+  "scenarios": [
+    {
+      "scenario": "Deterministic DAG Planner Microbenchmark",
+      "environment": "local-sqlite-deterministic",
+      "sample_size": 50,
+      "manual_interactions": null,
+      "intent_interactions": 1,
+      "interaction_reduction_pct": null,
+      "median_duration_ms": 0.082,
+      "p95_duration_ms": 0.129,
+      "median_planning_ms": 0.082,
+      "median_execution_ms": 0.0,
+      "correctness_rate_pct": 100.0,
+      "recovery_success_rate_pct": null,
+      "duplicate_mutation_count": 0,
+      "notes": "Measures deterministic DAG construction and optimization without LLM network latency."
+    },
+    {
+      "scenario": "Scenario D \u2014 Transient Failure Recovery Benchmark",
+      "environment": "local-sqlite-deterministic",
+      "sample_size": 5,
+      "manual_interactions": null,
+      "intent_interactions": 3,
+      "interaction_reduction_pct": null,
+      "median_duration_ms": 34.946,
+      "p95_duration_ms": 60.181,
+      "median_planning_ms": 1.0,
+      "median_execution_ms": 11.0,
+      "correctness_rate_pct": 100.0,
+      "recovery_success_rate_pct": 100.0,
+      "duplicate_mutation_count": 0,
+      "notes": "Injects 1 transient timeout on query_transactions with injected zero-delay sleep; verifies retry recovery and zero unnecessary reruns."
+    }
+  ]
+}

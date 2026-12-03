@@ -1,4 +1,5 @@
 from app.api.v1.endpoints import (
+    audit,
     auth,
     customers,
     dashboard,
@@ -21,3 +22,4 @@ api_router.include_router(products.router)
 api_router.include_router(reports.router)
 api_router.include_router(intents.router)
 api_router.include_router(workflows.router)
+api_router.include_router(audit.router)

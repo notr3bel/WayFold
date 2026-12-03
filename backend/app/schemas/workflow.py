@@ -11,19 +11,29 @@ WorkflowStatus = Literal[
     "planned",
     "awaiting_approval",
     "running",
+    "recovering",
+    "interrupted",
     "completed",
     "partially_completed",
     "failed",
     "cancelled",
+    "rejected",
     "expired",
 ]
 StepStatus = Literal[
     "pending",
     "running",
+    "retrying",
     "succeeded",
     "failed",
     "skipped",
     "cancelled",
+]
+DemoFaultScenario = Literal[
+    "transient_timeout",
+    "permanent_failure",
+    "fallback_trigger",
+    "simulated_interruption",
 ]
 VerificationStatus = Literal["passed", "partial", "failed", "skipped"]
 ApprovalStatus = Literal["not_required", "pending", "approved", "rejected"]
@@ -130,10 +140,19 @@ class WorkflowCancelResponse(BaseModel):
     message: str
 
 
+class DemoFaultConfigRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    step_key: str = Field(..., min_length=1, max_length=64)
+    scenario: DemoFaultScenario
+    fail_attempts: int = Field(default=1, ge=1, le=3)
+
+
 class ExecuteWorkflowRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     idempotency_key: str | None = Field(default=None, max_length=128)
+    demo_fault_injection: DemoFaultConfigRequest | None = None
 
 
 class ApproveWorkflowRequest(BaseModel):
@@ -165,6 +184,8 @@ class WorkflowStepExecutionResult(BaseModel):
     verification_notes: list[str] = Field(default_factory=list)
     error_code: str | None = None
     error_message: str | None = None
+    attempt_count: int = 0
+    recovery_metadata: dict[str, Any] | None = None
     output_artifact: dict[str, Any] | None = None
 
 
@@ -180,6 +201,11 @@ class WorkflowExecutionResponse(BaseModel):
     approved_by: UUID | None = None
     approved_at: datetime | None = None
     execution_attempt_id: UUID | None = None
+    execution_generation: int = 0
+    execution_owner: str | None = None
+    lease_expires_at: datetime | None = None
+    can_resume: bool = False
+    recovery_ineligibility_reason: str | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
     execution_duration_ms: int | None = None
@@ -187,6 +213,8 @@ class WorkflowExecutionResponse(BaseModel):
     result_summary: str | None = None
     error_code: str | None = None
     error_message: str | None = None
+    recovery_summary: dict[str, Any] | None = None
+    observability: dict[str, Any] | None = None
     steps: list[WorkflowStepExecutionResult] = Field(default_factory=list)
     workspace_contract: dict[str, Any] | None = None
 

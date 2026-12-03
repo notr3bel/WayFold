@@ -106,6 +106,74 @@ test.describe("Live Integration Browser Verification @live", () => {
     expect(csv.length).toBeGreaterThan(80);
   });
 
+  test("Scenario M5-B/C/D: Live transient recovery, permanent failure, and interrupted resumption @live", async ({
+    page,
+    loginAs,
+  }) => {
+    await loginAs("ADMIN");
+
+    // 1. Transient failure -> automatic retry -> recovery summary -> Audit Trail
+    await planObjective(
+      page,
+      "Investigate failed transactions over the last seven days, identify the likely cause and show affected customers."
+    );
+    await expect(
+      page.getByText(/controlled demo failure — synthetic fault injection/i)
+    ).toBeVisible({ timeout: 20_000 });
+    await page.getByText(/controlled demo failure — synthetic fault injection/i).click();
+    await page.getByLabel("Synthetic fault scenario").selectOption("transient_timeout");
+    await page.getByLabel(/confirm synthetic fault/i).check();
+    await page.getByRole("button", { name: /execute workflow/i }).click();
+
+    await expect(page.getByText(/workflow recovered successfully/i)).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/2 attempts/i)).toBeVisible();
+
+    // Verify recovery event in Audit Trail
+    await page.goto("/audit-trail");
+    await expect(page.getByText("workflow.demo_fault_injected").first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // 2. Permanent failure -> safe termination without retry and NO Resume Workflow button
+    await page.goto("/");
+    await planObjective(page, "Compare payment gateway success rates this month.");
+    await page.getByText(/controlled demo failure — synthetic fault injection/i).click();
+    await page.getByLabel("Synthetic fault scenario").selectOption("permanent_failure");
+    await page.getByLabel(/confirm synthetic fault/i).check();
+    await page.getByRole("button", { name: /execute workflow/i }).click();
+    await expect(page.getByText(/SIMULATED_PERMANENT_FAILURE/i).first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByRole("button", { name: /resume workflow/i })).toHaveCount(0);
+
+    // 3. Downstream simulated interruption at compose_workspace -> upstream checkpoints reused on resume
+    await page.goto("/");
+    await planObjective(
+      page,
+      "Investigate failed transactions over the last seven days, identify the likely cause and show affected customers."
+    );
+    await page.getByText(/controlled demo failure — synthetic fault injection/i).click();
+    const stepSelect = page.getByLabel("Target action for synthetic fault");
+    const composeOption = await stepSelect
+      .locator("option", { hasText: "compose_workspace" })
+      .getAttribute("value");
+    expect(composeOption).toBeTruthy();
+    await stepSelect.selectOption(composeOption!);
+    await page.getByLabel("Synthetic fault scenario").selectOption("simulated_interruption");
+    await page.getByLabel(/confirm synthetic fault/i).check();
+    await page.getByRole("button", { name: /execute workflow/i }).click();
+    await expect(page.getByRole("button", { name: /resume workflow/i })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByRole("button", { name: /resume workflow/i }).click();
+    await expect(page.getByText(/workflow recovered successfully/i)).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.getByText(/reused checkpoints: 3/i)).toBeVisible();
+  });
+
   test("Scenario E: VIEWER RBAC denial and prompt injection rejection @live", async ({
     page,
     loginAs,
