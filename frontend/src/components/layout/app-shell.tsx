@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   ArrowLeftRight,
+  BarChart3,
   Bell,
   BrainCircuit,
   Building2,
@@ -52,6 +53,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
     title: "INTELLIGENCE",
     items: [
       { label: "Intelligence Studio", href: "/intelligence", icon: BrainCircuit },
+      { label: "Impact Lab", href: "/impact-lab", icon: BarChart3 },
       { label: "Workflows", href: "/workflows", icon: GitBranch },
       { label: "Audit Trail", href: "/audit-trail", icon: ShieldCheck },
     ],
@@ -69,6 +71,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/products": "Products",
   "/reports": "Reports",
   "/intelligence": "Intelligence Studio",
+  "/impact-lab": "Impact Lab",
   "/workflows": "Workflows",
   "/audit-trail": "Audit Trail",
   "/settings": "Settings",

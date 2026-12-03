@@ -1,0 +1,255 @@
+{
+  "schema_version": "1.0",
+  "benchmark_id": "impact-20261203T111439Z",
+  "source_commit": "907adf1",
+  "generated_at_utc": "2026-12-03T11:14:39.664580+00:00",
+  "execution_mode": "isolated-sqlite-deterministic",
+  "dataset_description": "Synthetic Meridian Commerce test fixture (1 org, 4 products, 6 transactions, 1 gateway timeout event)",
+  "measurement_units": "milliseconds (ms)",
+  "methodology_notes": [
+    "Interaction counts count discrete user actions (navigation, objective submission, approval confirmation, export), not keystrokes.",
+    "Approval-gated workflows include the mandatory human approval action in intent-native interaction counts.",
+    "Deterministic planner microbenchmark excludes 5 warm-up iterations and reports median and p95 over n=100 iterations.",
+    "Controlled recovery scenario injects a synthetic transient timeout with zero-delay sleep on an isolated SQLite database."
+  ],
+  "limitations": [
+    "End-to-end Scenarios 1-5 were measured at n=1 on deterministic local SQLite without live Gemini network latency.",
+    "Scripted execution timings reflect automated system latency, not human operator task-completion time.",
+    "Database round-trip savings are planner estimates, not measured SQL wire-protocol counters."
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "scenario_1_failure_investigation",
+      "scenario_name": "Scenario 1 — Failed Transaction Investigation",
+      "category": "workflow",
+      "sample_count": 1,
+      "warmup_excluded": false,
+      "manual_interactions": null,
+      "intent_interactions": 3,
+      "interaction_reduction_pct": null,
+      "manual_page_transitions": null,
+      "intent_page_transitions": 1,
+      "timings": {
+        "ai_compile_ms": 1.0,
+        "planner_ms": 1.0,
+        "execution_ms": 20.0,
+        "verification_ms": null,
+        "end_to_end_ms": 61.038
+      },
+      "p95_end_to_end_ms": null,
+      "optimization": {
+        "original_action_count": 4,
+        "optimized_action_count": 4,
+        "deduplicated_actions": 0,
+        "estimated_db_round_trip_savings": 0,
+        "parallel_stages": 3
+      },
+      "outcome": {
+        "comparable_to_manual": false,
+        "matched": null,
+        "checked_invariants": [
+          "failed_tx_count",
+          "failure_reasons",
+          "affected_customers"
+        ],
+        "notes": "Manual UI has no automated failure-reason & affected-customer correlation (capability expansion)."
+      },
+      "reliability": null,
+      "notes": "Synthetic Mode A SQLite run; AI compile uses deterministic provider."
+    },
+    {
+      "scenario_id": "scenario_2_product_comparison",
+      "scenario_name": "Scenario 2 — Product Comparison",
+      "category": "workflow",
+      "sample_count": 1,
+      "warmup_excluded": false,
+      "manual_interactions": 6,
+      "intent_interactions": 3,
+      "interaction_reduction_pct": 50.0,
+      "manual_page_transitions": 2,
+      "intent_page_transitions": 1,
+      "timings": {
+        "ai_compile_ms": 1.0,
+        "planner_ms": 1.0,
+        "execution_ms": 4.0,
+        "verification_ms": null,
+        "end_to_end_ms": 31.145
+      },
+      "p95_end_to_end_ms": null,
+      "optimization": {
+        "original_action_count": 3,
+        "optimized_action_count": 3,
+        "deduplicated_actions": 0,
+        "estimated_db_round_trip_savings": 0,
+        "parallel_stages": 3
+      },
+      "outcome": {
+        "comparable_to_manual": true,
+        "matched": true,
+        "checked_invariants": [
+          "product_ids",
+          "ranking_metric",
+          "revenue_values",
+          "reporting_period"
+        ],
+        "notes": "Compared workflow product_comparison artifact against direct repository ranking query."
+      },
+      "reliability": null,
+      "notes": ""
+    },
+    {
+      "scenario_id": "scenario_3_revenue_report",
+      "scenario_name": "Scenario 3 — Revenue Report (Approval-Gated)",
+      "category": "workflow",
+      "sample_count": 1,
+      "warmup_excluded": false,
+      "manual_interactions": 5,
+      "intent_interactions": 4,
+      "interaction_reduction_pct": 20.0,
+      "manual_page_transitions": 1,
+      "intent_page_transitions": 1,
+      "timings": {
+        "ai_compile_ms": 1.0,
+        "planner_ms": 1.0,
+        "execution_ms": 19.0,
+        "verification_ms": null,
+        "end_to_end_ms": 51.902
+      },
+      "p95_end_to_end_ms": null,
+      "optimization": {
+        "original_action_count": 3,
+        "optimized_action_count": 3,
+        "deduplicated_actions": 0,
+        "estimated_db_round_trip_savings": 0,
+        "parallel_stages": 3
+      },
+      "outcome": {
+        "comparable_to_manual": true,
+        "matched": true,
+        "checked_invariants": [
+          "reporting_period",
+          "net_revenue_cents",
+          "fresh_approval",
+          "report_record"
+        ],
+        "notes": "Includes mandatory human approval step in intent-native interaction count."
+      },
+      "reliability": null,
+      "notes": ""
+    },
+    {
+      "scenario_id": "scenario_4_contextual_continuation",
+      "scenario_name": "Scenario 4 — Contextual Continuation",
+      "category": "contextual",
+      "sample_count": 1,
+      "warmup_excluded": false,
+      "manual_interactions": 8,
+      "intent_interactions": 4,
+      "interaction_reduction_pct": 50.0,
+      "manual_page_transitions": 3,
+      "intent_page_transitions": 1,
+      "timings": {
+        "ai_compile_ms": 1.0,
+        "planner_ms": 1.0,
+        "execution_ms": 4.0,
+        "verification_ms": null,
+        "end_to_end_ms": 31.923
+      },
+      "p95_end_to_end_ms": null,
+      "optimization": {
+        "original_action_count": 3,
+        "optimized_action_count": 3,
+        "deduplicated_actions": 0,
+        "estimated_db_round_trip_savings": 0,
+        "parallel_stages": 3
+      },
+      "outcome": {
+        "comparable_to_manual": true,
+        "matched": true,
+        "checked_invariants": [
+          "exact_inherited_product_ids",
+          "explicit_7d_override",
+          "context_provenance"
+        ],
+        "notes": "Verified exact inherited product_ids remained unchanged across 30d -> 7d override."
+      },
+      "reliability": null,
+      "notes": ""
+    },
+    {
+      "scenario_id": "scenario_5_controlled_recovery",
+      "scenario_name": "Scenario 5 — Controlled Transient Recovery",
+      "category": "recovery",
+      "sample_count": 1,
+      "warmup_excluded": false,
+      "manual_interactions": null,
+      "intent_interactions": 3,
+      "interaction_reduction_pct": null,
+      "manual_page_transitions": null,
+      "intent_page_transitions": null,
+      "timings": {
+        "ai_compile_ms": 1.0,
+        "planner_ms": 1.0,
+        "execution_ms": 13.0,
+        "verification_ms": null,
+        "end_to_end_ms": 43.282
+      },
+      "p95_end_to_end_ms": null,
+      "optimization": null,
+      "outcome": {
+        "comparable_to_manual": false,
+        "matched": true,
+        "checked_invariants": [
+          "bounded_retry",
+          "outcome_verification",
+          "audit_trail",
+          "zero_duplicate_reports"
+        ],
+        "notes": "Controlled fault injection (report_count=1, audit_events=5)."
+      },
+      "reliability": {
+        "retry_attempts": 2,
+        "recovered_count": 1,
+        "fallback_activated": false,
+        "checkpoint_reused": false,
+        "duplicate_mutations": 0,
+        "verification_status": "passed",
+        "recovery_duration_ms": 13.0
+      },
+      "notes": "Controlled fault-injection benchmark with zero-delay sleep on isolated SQLite."
+    },
+    {
+      "scenario_id": "planner_microbenchmark",
+      "scenario_name": "Deterministic DAG Planner Microbenchmark (Compound 4-Branch DAG)",
+      "category": "planner_microbenchmark",
+      "sample_count": 100,
+      "warmup_excluded": true,
+      "manual_interactions": null,
+      "intent_interactions": null,
+      "interaction_reduction_pct": null,
+      "manual_page_transitions": null,
+      "intent_page_transitions": null,
+      "timings": {
+        "ai_compile_ms": null,
+        "planner_ms": 0.1294,
+        "execution_ms": null,
+        "verification_ms": null,
+        "end_to_end_ms": 0.1294
+      },
+      "p95_end_to_end_ms": 0.1785,
+      "optimization": null,
+      "outcome": {
+        "comparable_to_manual": false,
+        "matched": true,
+        "checked_invariants": [
+          "acyclic_dag",
+          "topological_waves",
+          "action_deduplication"
+        ],
+        "notes": "5 warm-up runs excluded; measures deterministic planner computation without AI network latency."
+      },
+      "reliability": null,
+      "notes": ""
+    }
+  ]
+}

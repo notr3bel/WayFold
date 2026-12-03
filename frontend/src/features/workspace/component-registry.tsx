@@ -496,6 +496,8 @@ function ProductComparisonChartCard({ section, artifact }: WorkspaceSectionRende
 
 function ProductComparisonTableCard({ section, artifact }: WorkspaceSectionRenderProps) {
   const products = (artifact?.products as Array<Record<string, unknown>> | undefined) ?? [];
+  const partialWarning =
+    typeof artifact?.partial_set_warning === "string" ? artifact.partial_set_warning : null;
   if (!artifact || products.length === 0) {
     return <SafeEmptyState title={section.title} message="No product metrics available." />;
   }
@@ -504,7 +506,15 @@ function ProductComparisonTableCard({ section, artifact }: WorkspaceSectionRende
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
+        {partialWarning ? (
+          <div
+            role="status"
+            className="rounded-[8px] border border-[var(--wf-warning)]/30 bg-[var(--wf-warning-bg)] px-3 py-2 text-xs text-[var(--wf-warning)]"
+          >
+            {partialWarning}
+          </div>
+        ) : null}
         <div className="overflow-x-auto" tabIndex={0} aria-label={section.title}>
           <table className="wf-table w-full text-left text-xs">
             <thead>

@@ -536,3 +536,59 @@ async def test_exact_inherited_product_ids_across_different_time_windows(
     assert restored.source_workflow_id is None
     assert restored.context_provenance == []
     assert restored.normalized_intent.inherited_product_ids == []
+
+
+@pytest.mark.asyncio
+async def test_partial_inherited_product_subset_does_not_substitute(
+    ctx_client: AsyncClient, db_session: AsyncSession, seeded_context: dict
+) -> None:
+    """When only a subset of inherited product_ids remains accessible, do not substitute others."""
+    from app.core.security import CurrentContext, OrgRole
+    from app.execution.context import ActionExecutionContext
+    from app.execution.handlers import handle_compare_products
+
+    org_id = seeded_context["org_a"].id
+    other_org_id = seeded_context["org_b"].id
+    p1 = seeded_context["prod_a1"]
+    p_other = seeded_context["prod_b1"]
+    missing_pid = uuid4()
+
+    # Create a second valid product in org_a that should NOT be substituted when p_other/missing_pid are inaccessible
+    extra_p = Product(
+        id=uuid4(),
+        organization_id=org_id,
+        sku="SKU-EXTRA",
+        name="Unrelated Extra Product",
+        category="Software",
+        unit_price_cents=99900,
+        currency="USD",
+        is_active=True,
+    )
+    db_session.add(extra_p)
+    await db_session.commit()
+
+    ctx = CurrentContext(
+        user_id=seeded_context["admin_id"],
+        organization_id=org_id,
+        organization_name="Acme",
+        organization_slug="acme",
+        email="admin@acme.com",
+        full_name="Admin",
+        role=OrgRole.ADMIN,
+    )
+    actx = ActionExecutionContext(
+        user_ctx=ctx,
+        workflow_id=uuid4(),
+        step_key="compare",
+        session=db_session,
+        parameters={"product_ids": [str(p1.id), str(p_other.id), str(missing_pid)], "days": 30},
+        upstream_artifacts={},
+    )
+    res = await handle_compare_products(actx)
+    assert res.compared_count == 1
+    assert [p.product_id for p in res.products] == [p1.id]
+    assert extra_p.id not in [p.product_id for p in res.products]
+    assert set(res.missing_product_ids) == {p_other.id, missing_pid}
+    assert res.partial_set_warning is not None
+    assert "1 of 3" in res.partial_set_warning
+    assert other_org_id != org_id

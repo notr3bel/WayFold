@@ -90,6 +90,9 @@ test.describe("Milestone 6.2 Intelligence Studio", () => {
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, "04-studio-capabilities.png") });
     }
 
+    // Verify Intelligence Studio has the original 4 tabs (Impact Lab moved to /impact-lab)
+    await expect(page.getByRole("tab")).toHaveCount(4);
+
     // Execution & Recovery tab
     await page.getByRole("tab", { name: /execution & recovery/i }).click();
     await expect(page.getByText("Implemented Reliability & Recovery Guarantees")).toBeVisible();
@@ -108,6 +111,90 @@ test.describe("Milestone 6.2 Intelligence Studio", () => {
     expect(serious, `Studio a11y violations: ${JSON.stringify(serious.map((v) => v.id))}`).toEqual(
       []
     );
+  });
+
+  test("Impact Lab dedicated /impact-lab route, sidebar placement, refresh, themes, and a11y @smoke", async ({
+    page,
+    loginAs,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes("mobile");
+    await loginAs("ADMIN");
+
+    if (isMobile) {
+      await page.getByRole("button", { name: /open navigation/i }).click();
+    }
+    const impactNav = page.getByRole("link", { name: "Impact Lab" }).first();
+    await expect(impactNav).toBeVisible();
+    await impactNav.click();
+    await page.waitForURL("**/impact-lab");
+
+    await expect(page.getByRole("heading", { name: "Impact Lab" })).toBeVisible();
+    await expect(page.getByText("Reproducible Engineering Evidence")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/3 \/ 3 comparable matched/i)).toBeVisible();
+    await expect(page.getByText("Controlled Reliability Evidence")).toBeVisible();
+
+    if (isMobile) {
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "08-impact-lab-mobile.png"),
+        fullPage: true,
+      });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      );
+      expect(overflow).toBe(false);
+    } else {
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "09-impact-lab-light.png"),
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: /appearance theme/i }).click();
+      await page.getByRole("menuitemradio", { name: /^dark/i }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "08-impact-lab-dark.png"),
+        fullPage: true,
+      });
+    }
+
+    // Direct refresh preserves /impact-lab
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Impact Lab" })).toBeVisible();
+    await expect(page.getByText("Reproducible Engineering Evidence")).toBeVisible();
+
+    const axe = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const serious = axe.violations.filter(
+      (v) => v.impact === "critical" || v.impact === "serious"
+    );
+    expect(
+      serious,
+      `Impact Lab a11y violations: ${JSON.stringify(serious.map((v) => v.id))}`
+    ).toEqual([]);
+  });
+
+  test("Mode B Live: /impact-lab loads live benchmark evidence and 4-tab Intelligence Studio @live", async ({
+    page,
+    loginAs,
+  }) => {
+    await loginAs("ADMIN");
+    await page.getByRole("link", { name: "Impact Lab" }).first().click();
+    await page.waitForURL("**/impact-lab");
+    await expect(page.getByRole("heading", { name: "Impact Lab" })).toBeVisible();
+    await expect(page.getByText("Reproducible Engineering Evidence")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/3 \/ 3 comparable matched/i)).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "live-impact-lab.png"),
+      fullPage: true,
+    });
+
+    await page.getByRole("link", { name: "Intelligence Studio" }).first().click();
+    await page.waitForURL("**/intelligence");
+    await expect(page.getByRole("tab")).toHaveCount(4);
   });
 
   test("VIEWER sees role-restricted capabilities and authorization denial in Intent Playground @smoke", async ({

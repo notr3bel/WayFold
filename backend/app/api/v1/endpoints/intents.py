@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from app.api.v1.deps import get_current_context
 from app.core.config import Settings, get_settings
@@ -9,6 +10,7 @@ from app.intelligence.gemini_provider import GeminiIntentProvider
 from app.intelligence.normalization import IntentNormalizer
 from app.intelligence.provider import IntentProvider
 from app.repositories.workflow_repository import WorkflowRepository
+from app.schemas.benchmark import BenchmarkEvidenceBundle, ImpactEvidenceResponse
 from app.schemas.intent import ClarifyIntentRequest, IntentType, PlanIntentRequest
 from app.schemas.workflow import (
     ActionDefinitionSchema,
@@ -194,6 +196,32 @@ async def get_studio_metadata(
         ),
         capabilities=capabilities,
     )
+
+
+_IMPACT_EVIDENCE_PATH = (
+    Path(__file__).resolve().parents[5] / "docs" / "benchmarks" / "impact_evidence.json"
+)
+_FALLBACK_IMPACT_EVIDENCE_PATH = (
+    Path(__file__).resolve().parents[4] / "docs" / "benchmarks" / "impact_evidence.json"
+)
+
+
+@router.get("/impact-evidence", response_model=ImpactEvidenceResponse)
+async def get_impact_evidence(
+    _ctx: CurrentContext = Depends(get_current_context),
+) -> ImpactEvidenceResponse:
+    """Return the validated, sanitized reproducible benchmark evidence bundle if present."""
+    target_path = (
+        _IMPACT_EVIDENCE_PATH if _IMPACT_EVIDENCE_PATH.is_file() else _FALLBACK_IMPACT_EVIDENCE_PATH
+    )
+    if not target_path.is_file():
+        return ImpactEvidenceResponse(available=False, evidence=None)
+    try:
+        raw = target_path.read_text(encoding="utf-8")
+        bundle = BenchmarkEvidenceBundle.model_validate_json(raw)
+        return ImpactEvidenceResponse(available=True, evidence=bundle)
+    except Exception:
+        return ImpactEvidenceResponse(available=False, evidence=None)
 
 
 @router.post("/plan", response_model=IntentPlanResponse)

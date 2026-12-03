@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OverviewView } from "@/components/dashboard/overview-view";
 import { AuditTrailView } from "@/features/audit/audit-trail-view";
+import { ImpactLabTab } from "@/features/intelligence/impact-lab-tab";
 import { IntelligenceStudioView } from "@/features/intelligence/intelligence-studio-view";
 import { LoginForm } from "@/features/auth/login-form";
 import { SettingsView } from "@/features/auth/settings-view";
@@ -1378,5 +1379,66 @@ describe("Milestone 6.3 Contextual Intelligence & Provenance", () => {
         null
       );
     });
+  });
+});
+
+describe("Milestone 6.4 Impact Lab", () => {
+  it("renders honest empty state when benchmark evidence is unavailable", async () => {
+    vi.spyOn(intentsApi, "getImpactEvidence").mockResolvedValue({
+      available: false,
+      evidence: null,
+    });
+    vi.spyOn(intentsApi, "getWorkflowInsights").mockResolvedValue({
+      standard_workflows: {
+        total_workflows: 0,
+        executed_workflows: 0,
+        completed_workflows: 0,
+        success_rate_pct: null,
+        recovered_workflows: 0,
+        recovery_success_rate_pct: null,
+        median_execution_ms: null,
+        median_planning_ms: null,
+        total_retry_attempts: 0,
+        total_checkpoint_reuses: 0,
+      },
+      simulated_fault_experiments: {
+        total_workflows: 0,
+        executed_workflows: 0,
+        completed_workflows: 0,
+        success_rate_pct: null,
+        recovered_workflows: 0,
+        recovery_success_rate_pct: null,
+        median_execution_ms: null,
+        median_planning_ms: null,
+        total_retry_attempts: 0,
+        total_checkpoint_reuses: 0,
+      },
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ImpactLabTab />
+      </QueryClientProvider>
+    );
+
+    expect(
+      await screen.findByText(/No benchmark evidence artifact available/i)
+    ).toBeInTheDocument();
+  });
+
+  it("renders error retry state when Impact Lab evidence API fails", async () => {
+    vi.spyOn(intentsApi, "getImpactEvidence").mockRejectedValue(new Error("Service unavailable"));
+    vi.spyOn(intentsApi, "getWorkflowInsights").mockRejectedValue(new Error("Service unavailable"));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ImpactLabTab />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText(/Service unavailable/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
 });

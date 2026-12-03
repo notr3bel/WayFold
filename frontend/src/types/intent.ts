@@ -457,3 +457,73 @@ export interface IntelligenceStudioMetadataResponse {
   engine: StudioEngineMetadata;
   capabilities: StudioCapabilityItem[];
 }
+
+export interface BenchmarkTimingMeasurement {
+  ai_compile_ms: number | null;
+  planner_ms: number | null;
+  execution_ms: number | null;
+  verification_ms: number | null;
+  end_to_end_ms: number | null;
+}
+
+export interface BenchmarkOptimizationEstimate {
+  original_action_count: number;
+  optimized_action_count: number;
+  deduplicated_actions: number;
+  estimated_db_round_trip_savings: number;
+  parallel_stages: number;
+}
+
+export interface BenchmarkOutcomeComparison {
+  comparable_to_manual: boolean;
+  matched: boolean | null;
+  checked_invariants: string[];
+  notes: string;
+}
+
+export interface BenchmarkReliabilityObservation {
+  retry_attempts: number;
+  recovered_count: number;
+  fallback_activated: boolean;
+  checkpoint_reused: boolean;
+  duplicate_mutations: number;
+  verification_status: string | null;
+  recovery_duration_ms: number | null;
+}
+
+export interface BenchmarkScenarioEvidence {
+  scenario_id: string;
+  scenario_name: string;
+  category: "workflow" | "contextual" | "recovery" | "planner_microbenchmark";
+  sample_count: number;
+  warmup_excluded: boolean;
+  manual_interactions: number | null;
+  intent_interactions: number | null;
+  interaction_reduction_pct: number | null;
+  manual_page_transitions: number | null;
+  intent_page_transitions: number | null;
+  timings: BenchmarkTimingMeasurement;
+  p95_end_to_end_ms: number | null;
+  optimization: BenchmarkOptimizationEstimate | null;
+  outcome: BenchmarkOutcomeComparison;
+  reliability: BenchmarkReliabilityObservation | null;
+  notes: string;
+}
+
+export interface BenchmarkEvidenceBundle {
+  schema_version: "1.0";
+  benchmark_id: string;
+  source_commit: string;
+  generated_at_utc: string;
+  execution_mode: string;
+  dataset_description: string;
+  measurement_units: string;
+  methodology_notes: string[];
+  limitations: string[];
+  scenarios: BenchmarkScenarioEvidence[];
+}
+
+export interface ImpactEvidenceResponse {
+  available: boolean;
+  evidence: BenchmarkEvidenceBundle | null;
+}

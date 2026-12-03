@@ -70,8 +70,8 @@ export function IntelligenceStudioView() {
           </h1>
         </div>
         <p className="max-w-3xl text-sm text-[var(--wf-text-secondary)]">
-          Inspect Wayfold&apos;s deterministic intent compiler, DAG planner, role-evaluated
-          capability registry, and persisted execution recovery mechanisms.
+          Inspect Wayfold&apos;s AI-assisted intent compiler, deterministic DAG planner,
+          role-evaluated capability registry, and persisted execution recovery mechanisms.
         </p>
       </div>
 

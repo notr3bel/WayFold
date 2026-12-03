@@ -916,10 +916,23 @@ async def handle_rank_products(actx: ActionExecutionContext) -> ProductRankingRe
                 revenue_share_bps=share_bps,
             )
         )
+    missing_ids: list[UUID] = []
+    partial_warning: str | None = None
+    if validated_product_ids:
+        found_ids = {r.id for r in rows}
+        missing_ids = [pid for pid in validated_product_ids if pid not in found_ids]
+        if missing_ids:
+            partial_warning = (
+                f"Resolved {len(rows)} of {len(validated_product_ids)} inherited products; "
+                f"{len(missing_ids)} unavailable or inaccessible."
+            )
+
     return ProductRankingResult(
         ranking_metric=metric,
         total_period_revenue_cents=total_period_rev,
         items=ranked_items,
+        missing_product_ids=missing_ids,
+        partial_set_warning=partial_warning,
     )
 
 
@@ -948,6 +961,8 @@ async def handle_compare_products(actx: ActionExecutionContext) -> ProductCompar
         compared_count=len(products),
         total_period_revenue_cents=ranked.total_period_revenue_cents,
         products=products,
+        missing_product_ids=ranked.missing_product_ids,
+        partial_set_warning=ranked.partial_set_warning,
     )
 
 

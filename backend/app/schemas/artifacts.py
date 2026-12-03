@@ -280,6 +280,8 @@ class ProductRankingResult(BaseModel):
     total_period_revenue_cents: int
     currency: str = "USD"
     items: list[RankedProductItem] = Field(default_factory=list)
+    missing_product_ids: list[UUID] = Field(default_factory=list)
+    partial_set_warning: str | None = None
 
 
 class ProductComparisonItem(BaseModel):
@@ -306,6 +308,8 @@ class ProductComparisonResult(BaseModel):
     total_period_revenue_cents: int
     currency: str = "USD"
     products: list[ProductComparisonItem] = Field(default_factory=list)
+    missing_product_ids: list[UUID] = Field(default_factory=list)
+    partial_set_warning: str | None = None
 
 
 class RevenueSummaryResult(BaseModel):
