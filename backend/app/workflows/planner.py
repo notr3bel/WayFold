@@ -254,6 +254,11 @@ class DeterministicWorkflowPlanner:
                     "metric": (intent.ranking_metric or RankingMetric.REVENUE).value,
                     "limit": intent.ranking_limit or 5,
                     **({"category": intent.product_category} if intent.product_category else {}),
+                    **(
+                        {"product_ids": [str(pid) for pid in intent.inherited_product_ids]}
+                        if intent.inherited_product_ids
+                        else {}
+                    ),
                 }
                 steps.append(self._make_step(rank_key, len(steps), "rank_products", rank_params))
                 if sub == IntentType.PRODUCT_COMPARISON:

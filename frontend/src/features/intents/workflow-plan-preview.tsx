@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContextProvenanceStrip } from "@/features/intents/context-provenance-strip";
 import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-panel";
 import { formatUtcDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -263,6 +264,13 @@ export function WorkflowPlanPreview({
           <p className="mt-1 font-mono text-[11px] text-[var(--wf-text-muted)]">
             Plan {plan.workflow_id} • v{plan.plan_version} • {formatUtcDateTime(plan.created_at)}
           </p>
+          <div className="mt-2">
+            <ContextProvenanceStrip
+              sourceWorkflowId={plan.source_workflow_id}
+              sourceWorkflowObjective={plan.source_workflow_objective}
+              provenance={plan.context_provenance}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

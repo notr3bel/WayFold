@@ -204,7 +204,12 @@ async def plan_intent(
     service: IntentService = Depends(_get_intent_service),
 ) -> IntentPlanResponse:
     correlation_id = getattr(request.state, "correlation_id", None)
-    return await service.plan_objective(ctx, payload.objective, correlation_id=correlation_id)
+    return await service.plan_objective(
+        ctx,
+        payload.objective,
+        source_workflow_id=payload.source_workflow_id,
+        correlation_id=correlation_id,
+    )
 
 
 @router.post("/clarify", response_model=IntentPlanResponse)

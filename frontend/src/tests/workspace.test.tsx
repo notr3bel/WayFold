@@ -578,7 +578,11 @@ describe("AdaptiveWorkspaceView & ComponentRegistry", () => {
     // Trigger contextual follow-up action
     fireEvent.click(screen.getByRole("button", { name: /compare payment gateways/i }));
     await waitFor(() => {
-      expect(planSpy).toHaveBeenCalledWith("Compare payment gateway success rates this month");
+      expect(planSpy).toHaveBeenCalledWith(
+        "Compare payment gateway success rates this month",
+        expect.any(AbortSignal),
+        "11111111-1111-1111-1111-111111111111"
+      );
     });
   });
 
@@ -1241,5 +1245,138 @@ describe("Milestone 6.2 Intelligence Studio", () => {
     // Switch to Execution & Recovery
     fireEvent.click(screen.getByRole("tab", { name: /execution & recovery/i }));
     expect(await screen.findByText(/Execution Verification vs\. Evidence Confidence/i)).toBeInTheDocument();
+  });
+});
+
+describe("Milestone 6.3 Contextual Intelligence & Provenance", () => {
+  it("passes sourceWorkflowId from contextual IntentCommandBar and clears context on user action", async () => {
+    const planSpy = vi.spyOn(intentsApi, "plan").mockResolvedValue({
+      outcome: "planned",
+      message: "Planned",
+      plan: {
+        workflow_id: "wf-child-1",
+        plan_version: "1.0",
+        status: "planned",
+        objective: "Compare payment gateways for the same period.",
+        normalized_intent: {
+          schema_version: "1.0",
+          intent_type: "GATEWAY_COMPARISON",
+          primary_objective: "Compare payment gateways for the same period.",
+          sub_intents: [],
+          period_start: "2026-11-25T00:00:00Z",
+          period_end: "2026-12-02T23:59:59Z",
+          time_label: "Last 7 days",
+          transaction_status: null,
+          payment_gateway: null,
+          payment_method: null,
+          customer_query: null,
+          product_query: null,
+          product_category: null,
+          ranking_metric: null,
+          ranking_limit: null,
+          include_affected_customers: false,
+          include_root_cause_evidence: false,
+          requested_output: "workspace_view",
+          report_type: null,
+          unsupported_capabilities: [],
+        },
+        organization_id: "org-1",
+        initiated_by: "user-1",
+        authoritative_role: "ADMIN",
+        risk_level: "medium",
+        permission_outcome: "allowed",
+        requires_approval: false,
+        approval_status: "not_required",
+        source_workflow_id: "wf-source-1",
+        source_workflow_objective: "Investigate failed transactions",
+        context_provenance: [
+          {
+            field: "reporting_period",
+            label: "Reporting period",
+            value: "Last 7 days",
+            source: "inherited",
+            source_workflow_id: "wf-source-1",
+            source_label: "Investigate failed transactions",
+          },
+        ],
+        steps: [
+          {
+            step_key: "b0_compare",
+            step_index: 0,
+            action_id: "compare_gateways",
+            action_name: "Compare Payment Gateways",
+            description: "Compare gateways",
+            parameters: {},
+            depends_on: [],
+            input_artifacts: [],
+            output_artifacts: ["gateway_comparison"],
+            risk_level: "medium",
+            is_read_only: true,
+            planning_status: "ready",
+          },
+        ],
+        parallel_groups: [["b0_compare"]],
+        cost_estimate: {
+          estimated_db_round_trips: 1,
+          original_action_count: 1,
+          optimized_action_count: 1,
+          eliminated_redundant_actions: 0,
+          parallel_groups_count: 1,
+        },
+        presentation_views: ["gateway_table"],
+        diagnostics: {
+          compiler_latency_ms: 1,
+          planner_latency_ms: 1,
+          total_latency_ms: 2,
+          provider_calls: 1,
+          provider_model: "test",
+          input_tokens: null,
+          output_tokens: null,
+          optimization_notes: [],
+        },
+        created_at: "2026-12-03T10:00:00Z",
+      },
+      clarification: null,
+      unsupported_capabilities: [],
+      denied_reasons: [],
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <IntentCommandBar
+          sourceContext={{
+            workflowId: "wf-source-1",
+            objective: "Investigate failed transactions",
+            timeLabel: "Last 7 days",
+          }}
+        />
+      </QueryClientProvider>
+    );
+
+    const input = screen.getByPlaceholderText(/what would you like to do next\?/i);
+    fireEvent.change(input, { target: { value: "Compare payment gateways for the same period." } });
+    fireEvent.click(screen.getByRole("button", { name: /plan workflow/i }));
+
+    expect(await screen.findByText(/inherited from source workflow/i)).toBeInTheDocument();
+    expect(planSpy).toHaveBeenCalledWith(
+      "Compare payment gateways for the same period.",
+      expect.any(AbortSignal),
+      "wf-source-1"
+    );
+
+    // Clear context and plan standalone
+    fireEvent.click(screen.getByRole("button", { name: /clear context/i }));
+    const standaloneInput = screen.getByPlaceholderText(/what would you like to accomplish\?/i);
+    fireEvent.change(standaloneInput, { target: { value: "Show revenue trend over the last 30 days." } });
+    fireEvent.click(screen.getByRole("button", { name: /plan workflow/i }));
+
+    await waitFor(() => {
+      expect(planSpy).toHaveBeenLastCalledWith(
+        "Show revenue trend over the last 30 days.",
+        expect.any(AbortSignal),
+        null
+      );
+    });
   });
 });

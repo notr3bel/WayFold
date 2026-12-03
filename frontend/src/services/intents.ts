@@ -18,10 +18,13 @@ import type {
 } from "@/types/intent";
 
 export const intentsApi = {
-  plan: (objective: string, signal?: AbortSignal) =>
+  plan: (objective: string, signal?: AbortSignal, sourceWorkflowId?: string | null) =>
     apiFetch<IntentPlanResponse>("/intents/plan", {
       method: "POST",
-      body: JSON.stringify({ objective }),
+      body: JSON.stringify({
+        objective,
+        ...(sourceWorkflowId ? { source_workflow_id: sourceWorkflowId } : {}),
+      }),
       signal,
     }),
 

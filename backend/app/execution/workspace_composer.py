@@ -86,6 +86,16 @@ def _build_contextual_actions(
                 requires_approval=False,
             )
         )
+        if can_investigate_or_report:
+            actions.append(
+                ContextualActionSpec(
+                    action_key="generate_report_period",
+                    label="Generate revenue report",
+                    description="Create an approval-gated report snapshot for the same period.",
+                    objective_template="Generate a revenue report for the same period",
+                    requires_approval=True,
+                )
+            )
     elif layout_variant in ("comparison", "product_analysis"):
         actions.append(
             ContextualActionSpec(

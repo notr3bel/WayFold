@@ -105,6 +105,7 @@ class NormalizedIntent(BaseModel):
     resolved_customer: ResolvedEntityRef | None = None
     product_query: str | None = None
     resolved_product: ResolvedEntityRef | None = None
+    inherited_product_ids: list[UUID] = Field(default_factory=list, max_length=10)
     product_category: str | None = None
     ranking_metric: RankingMetric | None = None
     ranking_limit: int | None = None
@@ -133,6 +134,7 @@ class PlanIntentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     objective: str = Field(..., min_length=3, max_length=500)
+    source_workflow_id: UUID | None = None
 
 
 class ClarifyIntentRequest(BaseModel):

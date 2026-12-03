@@ -740,6 +740,31 @@ async def handle_rank_products(actx: ActionExecutionContext) -> ProductRankingRe
     metric = str(params.get("ranking_metric") or params.get("metric") or "revenue")
     limit = min(max(int(params.get("limit") or 5), 1), MAX_PREVIEW_RECORDS)
 
+    raw_product_ids = params.get("product_ids")
+    validated_product_ids: list[UUID] = []
+    if raw_product_ids is not None:
+        if (
+            not isinstance(raw_product_ids, list)
+            or len(raw_product_ids) == 0
+            or len(raw_product_ids) > 10
+        ):
+            raise ActionExecutionError(
+                "INVALID_PARAMETERS",
+                "product_ids must be a non-empty list of at most 10 product UUIDs.",
+            )
+        seen_pids: set[UUID] = set()
+        for raw_pid in raw_product_ids:
+            try:
+                pid = UUID(str(raw_pid))
+            except (ValueError, TypeError) as exc:
+                raise ActionExecutionError(
+                    "INVALID_PARAMETERS",
+                    "Invalid product UUID in product_ids.",
+                ) from exc
+            if pid not in seen_pids:
+                seen_pids.add(pid)
+                validated_product_ids.append(pid)
+
     total_rev_stmt = (
         select(func.coalesce(func.sum(TransactionItem.total_cents), 0))
         .join(
@@ -768,44 +793,107 @@ async def handle_rank_products(actx: ActionExecutionContext) -> ProductRankingRe
         metric = "revenue"
         primary_order = rev_expr.desc()
 
-    stmt = (
-        select(
-            Product.id,
-            Product.sku,
-            Product.name,
-            Product.category,
-            Product.unit_price_cents,
-            rev_expr.label("revenue_cents"),
-            units_expr.label("units_sold"),
-            tx_count_expr.label("transaction_count"),
+    if validated_product_ids:
+        matched_rev = func.coalesce(
+            func.sum(case((Transaction.id.is_not(None), TransactionItem.total_cents), else_=0)),
+            0,
         )
-        .join(
-            TransactionItem,
-            (TransactionItem.product_id == Product.id)
-            & (TransactionItem.organization_id == Product.organization_id),
+        matched_units = func.coalesce(
+            func.sum(case((Transaction.id.is_not(None), TransactionItem.quantity), else_=0)),
+            0,
         )
-        .join(
-            Transaction,
+        matched_tx_count = func.count(func.distinct(Transaction.id))
+
+        if metric == "units_sold":
+            scoped_order = matched_units.desc()
+        elif metric == "transaction_count":
+            scoped_order = matched_tx_count.desc()
+        else:
+            metric = "revenue"
+            scoped_order = matched_rev.desc()
+
+        tx_join_cond = (
             (Transaction.id == TransactionItem.transaction_id)
-            & (Transaction.organization_id == TransactionItem.organization_id),
+            & (Transaction.organization_id == TransactionItem.organization_id)
+            & (Transaction.status == "succeeded")
+            & (Transaction.occurred_at >= start_date)
+            & (Transaction.occurred_at <= end_date)
         )
-        .where(
-            Product.organization_id == org_id,
-            Transaction.status == "succeeded",
-            Transaction.occurred_at >= start_date,
-            Transaction.occurred_at <= end_date,
+        stmt = (
+            select(
+                Product.id,
+                Product.sku,
+                Product.name,
+                Product.category,
+                Product.unit_price_cents,
+                matched_rev.label("revenue_cents"),
+                matched_units.label("units_sold"),
+                matched_tx_count.label("transaction_count"),
+            )
+            .outerjoin(
+                TransactionItem,
+                (TransactionItem.product_id == Product.id)
+                & (TransactionItem.organization_id == Product.organization_id),
+            )
+            .outerjoin(Transaction, tx_join_cond)
+            .where(
+                Product.organization_id == org_id,
+                Product.id.in_(validated_product_ids),
+            )
+            .group_by(
+                Product.id,
+                Product.sku,
+                Product.name,
+                Product.category,
+                Product.unit_price_cents,
+            )
+            .order_by(scoped_order, matched_rev.desc(), Product.name.asc(), Product.id.asc())
         )
-        .group_by(
-            Product.id,
-            Product.sku,
-            Product.name,
-            Product.category,
-            Product.unit_price_cents,
+        rows = (await actx.session.execute(stmt)).all()
+        if not rows:
+            raise ActionExecutionError(
+                "ENTITY_NOT_FOUND",
+                "Inherited products could not be resolved for this organization.",
+            )
+    else:
+        stmt = (
+            select(
+                Product.id,
+                Product.sku,
+                Product.name,
+                Product.category,
+                Product.unit_price_cents,
+                rev_expr.label("revenue_cents"),
+                units_expr.label("units_sold"),
+                tx_count_expr.label("transaction_count"),
+            )
+            .join(
+                TransactionItem,
+                (TransactionItem.product_id == Product.id)
+                & (TransactionItem.organization_id == Product.organization_id),
+            )
+            .join(
+                Transaction,
+                (Transaction.id == TransactionItem.transaction_id)
+                & (Transaction.organization_id == TransactionItem.organization_id),
+            )
+            .where(
+                Product.organization_id == org_id,
+                Transaction.status == "succeeded",
+                Transaction.occurred_at >= start_date,
+                Transaction.occurred_at <= end_date,
+            )
+            .group_by(
+                Product.id,
+                Product.sku,
+                Product.name,
+                Product.category,
+                Product.unit_price_cents,
+            )
+            .order_by(primary_order, rev_expr.desc(), Product.name.asc(), Product.id.asc())
+            .limit(limit)
         )
-        .order_by(primary_order, rev_expr.desc(), Product.name.asc(), Product.id.asc())
-        .limit(limit)
-    )
-    rows = (await actx.session.execute(stmt)).all()
+        rows = (await actx.session.execute(stmt)).all()
     ranked_items: list[RankedProductItem] = []
     for idx, r in enumerate(rows, start=1):
         rev = int(r.revenue_cents or 0)

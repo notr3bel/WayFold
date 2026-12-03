@@ -9,6 +9,12 @@ from app.core.exceptions import BadRequestError
 from app.core.logging import get_logger
 from app.core.security import CurrentContext
 from app.intelligence.compiler import IntentCompiler
+from app.intelligence.context_resolver import (
+    TrustedWorkflowContext,
+    apply_source_context,
+    has_contextual_period_reference,
+    load_trusted_source_context,
+)
 from app.intelligence.normalization import NormalizationResult
 from app.repositories.workflow_repository import WorkflowRepository
 from app.schemas.intent import ClarificationRequiredPayload, CompiledIntent
@@ -30,6 +36,7 @@ class ClarificationEntry:
     input_tokens: int | None
     output_tokens: int | None
     expires_at: float
+    source_context: TrustedWorkflowContext | None = None
 
 
 class ClarificationStore:
@@ -95,9 +102,14 @@ class IntentService:
         ctx: CurrentContext,
         objective: str,
         *,
+        source_workflow_id: UUID | None = None,
         correlation_id: str | None = None,
     ) -> IntentPlanResponse:
         logger.info("intent_plan_received", objective_length=len(objective))
+        source_context: TrustedWorkflowContext | None = None
+        if source_workflow_id is not None:
+            source_context = await load_trusted_source_context(self.repo, ctx, source_workflow_id)
+
         compiled_out = await self.compiler.compile_and_normalize(objective, ctx.organization_id)
         norm = compiled_out.normalization
         prov = compiled_out.provider_result
@@ -113,6 +125,7 @@ class IntentService:
             input_tokens=prov.input_tokens if prov else None,
             output_tokens=prov.output_tokens if prov else None,
             correlation_id=correlation_id,
+            source_context=source_context,
         )
 
     async def clarify_objective(
@@ -146,6 +159,7 @@ class IntentService:
             input_tokens=entry.input_tokens,
             output_tokens=entry.output_tokens,
             correlation_id=correlation_id,
+            source_context=entry.source_context,
         )
 
     async def _finalize_normalization(
@@ -161,7 +175,25 @@ class IntentService:
         input_tokens: int | None,
         output_tokens: int | None,
         correlation_id: str | None,
+        source_context: TrustedWorkflowContext | None = None,
     ) -> IntentPlanResponse:
+        if (
+            norm.status == "clarification_required"
+            and norm.missing_field == "time_preset"
+            and source_context is not None
+            and compiled_raw is not None
+            and has_contextual_period_reference(original_objective)
+        ):
+            norm = await self.compiler.apply_clarification(
+                compiled_raw,
+                "time_preset",
+                "last_30_days",
+                ctx.organization_id,
+            )
+
+        norm, provenance = apply_source_context(
+            norm, original_objective, compiled_raw, source_context
+        )
         if norm.status == "unsupported":
             await self.repo.record_planning_audit(
                 ctx,
@@ -192,6 +224,7 @@ class IntentService:
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
                     expires_at=time.monotonic() + self.clarification_store.ttl_seconds,
+                    source_context=source_context,
                 )
             )
             return IntentPlanResponse(
@@ -215,6 +248,17 @@ class IntentService:
             provider_model=provider_model,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
+        )
+        plan = plan.model_copy(
+            update={
+                "source_workflow_id": (
+                    source_context.source_workflow_id if source_context else None
+                ),
+                "source_workflow_objective": (
+                    source_context.source_objective if source_context else None
+                ),
+                "context_provenance": provenance,
+            }
         )
 
         if plan.permission_outcome == "denied":

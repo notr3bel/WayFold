@@ -39,6 +39,7 @@ export interface NormalizedIntent {
   payment_method: string | null;
   customer_query: string | null;
   product_query: string | null;
+  inherited_product_ids?: string[];
   product_category: string | null;
   ranking_metric: string | null;
   ranking_limit: number | null;
@@ -83,6 +84,17 @@ export interface PlanningDiagnostics {
   optimization_notes: string[];
 }
 
+export type ProvenanceSource = "explicit" | "inherited" | "default";
+
+export interface ContextProvenanceItem {
+  field: string;
+  label: string;
+  value: string;
+  source: ProvenanceSource;
+  source_workflow_id?: string | null;
+  source_label?: string | null;
+}
+
 export interface WorkflowPlanDetail {
   workflow_id: string;
   plan_version: string;
@@ -96,6 +108,9 @@ export interface WorkflowPlanDetail {
   permission_outcome: "allowed" | "denied";
   requires_approval: boolean;
   approval_status?: ApprovalStatus | null;
+  source_workflow_id?: string | null;
+  source_workflow_objective?: string | null;
+  context_provenance?: ContextProvenanceItem[];
   steps: WorkflowStepPlan[];
   parallel_groups: string[][];
   cost_estimate: WorkflowCostEstimate;

@@ -87,6 +87,15 @@ class PlanningDiagnostics(BaseModel):
     optimization_notes: list[str] = Field(default_factory=list)
 
 
+class ContextProvenanceItem(BaseModel):
+    field: str
+    label: str
+    value: str
+    source: Literal["explicit", "inherited", "default"]
+    source_workflow_id: UUID | None = None
+    source_label: str | None = None
+
+
 class WorkflowPlanDetail(BaseModel):
     workflow_id: UUID
     plan_version: str
@@ -100,6 +109,9 @@ class WorkflowPlanDetail(BaseModel):
     permission_outcome: Literal["allowed", "denied"]
     requires_approval: bool
     approval_status: ApprovalStatus | None = None
+    source_workflow_id: UUID | None = None
+    source_workflow_objective: str | None = None
+    context_provenance: list[ContextProvenanceItem] = Field(default_factory=list)
     steps: list[WorkflowStepPlan]
     parallel_groups: list[list[str]]
     cost_estimate: WorkflowCostEstimate

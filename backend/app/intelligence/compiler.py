@@ -83,6 +83,17 @@ class IntentCompiler:
                 updated_data["intent_type"] = IntentType.REPORT_GENERATION
         elif missing_field == "time_preset":
             updated_data["time_preset"] = selected_value
+            if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:
+                if (
+                    compiled.report_type is not None
+                    or compiled.requested_output.value == "summary_report"
+                    or "report" in compiled.primary_objective.lower()
+                ):
+                    updated_data["intent_type"] = IntentType.REPORT_GENERATION
+                    updated_data["report_type"] = (
+                        updated_data.get("report_type") or "revenue_summary"
+                    )
+                    updated_data["requested_output"] = "summary_report"
         elif missing_field == "customer_id":
             updated_data["customer_query"] = selected_value
             if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:

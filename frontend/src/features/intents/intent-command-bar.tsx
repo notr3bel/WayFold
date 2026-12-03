@@ -3,10 +3,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Calendar,
   Command,
+  GitBranch,
   HelpCircle,
   Loader2,
   ShieldAlert,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { intentsApi } from "@/services/intents";
-import type { IntentPlanResponse } from "@/types/intent";
+import type { ContextualActionSpec, IntentPlanResponse } from "@/types/intent";
 
 const MAX_OBJECTIVE_LENGTH = 500;
 
@@ -28,7 +31,18 @@ const EXAMPLE_OBJECTIVES = [
   "Show the highest-value failed transactions over the last seven days.",
 ];
 
-export function IntentCommandBar() {
+export interface CommandBarSourceContext {
+  workflowId: string;
+  objective: string;
+  timeLabel: string;
+  contextualSuggestions?: ContextualActionSpec[];
+}
+
+export function IntentCommandBar({
+  sourceContext,
+}: {
+  sourceContext?: CommandBarSourceContext;
+} = {}) {
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -37,7 +51,10 @@ export function IntentCommandBar() {
   const [isPlanning, setIsPlanning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<IntentPlanResponse | null>(null);
-  const [showExamples, setShowExamples] = useState(true);
+  const [showExamples, setShowExamples] = useState(!sourceContext);
+  const [contextCleared, setContextCleared] = useState(false);
+
+  const activeContext = contextCleared ? undefined : sourceContext;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -67,7 +84,11 @@ export function IntentCommandBar() {
     setIsPlanning(true);
     setErrorMsg(null);
     try {
-      const response = await intentsApi.plan(cleaned, controller.signal);
+      const response = await intentsApi.plan(
+        cleaned,
+        controller.signal,
+        activeContext?.workflowId ?? null
+      );
       if (controller.signal.aborted) return;
       setResult(response);
       if (response.outcome === "planned") {
@@ -121,7 +142,39 @@ export function IntentCommandBar() {
   return (
     <div className="space-y-4">
       <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
-        <CardContent className="p-4">
+        <CardContent className="space-y-3 p-4">
+          {activeContext ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/70 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1 font-medium text-[var(--wf-primary)]">
+                  <GitBranch className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Continuing from:
+                </span>
+                <span className="truncate font-medium text-[var(--wf-text)] max-w-[260px] sm:max-w-md">
+                  {activeContext.objective}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--wf-text-muted)]">
+                  <Calendar className="h-3 w-3" aria-hidden="true" />
+                  {activeContext.timeLabel}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setContextCleared(true);
+                  setShowExamples(true);
+                  setResult(null);
+                }}
+                className="h-7 px-2 text-xs text-[var(--wf-text-muted)] hover:text-[var(--wf-text)]"
+              >
+                <X className="mr-1 h-3 w-3" aria-hidden="true" />
+                Clear context
+              </Button>
+            </div>
+          ) : null}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -143,7 +196,11 @@ export function IntentCommandBar() {
                   if (errorMsg) setErrorMsg(null);
                 }}
                 aria-label="Intent command bar"
-                placeholder="What would you like to accomplish? (Ctrl+K)"
+                placeholder={
+                  activeContext
+                    ? "What would you like to do next? (Ctrl+K)"
+                    : "What would you like to accomplish? (Ctrl+K)"
+                }
                 className="h-10 pl-9 pr-20"
               />
               <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
@@ -152,7 +209,7 @@ export function IntentCommandBar() {
                     type="button"
                     onClick={handleClear}
                     aria-label="Clear objective"
-                    className="rounded-[4px] p-1 text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-text)]"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-text)]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -179,32 +236,62 @@ export function IntentCommandBar() {
             </Button>
           </form>
 
+          {/* Contextual Follow-Up Suggestions (when continuing from a workspace) */}
+          {activeContext?.contextualSuggestions &&
+          activeContext.contextualSuggestions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-[var(--wf-text-muted)]">
+                Suggested next:
+              </span>
+              {activeContext.contextualSuggestions.map((act) => (
+                <button
+                  key={act.action_key}
+                  type="button"
+                  disabled={isPlanning}
+                  onClick={() => {
+                    setObjective(act.objective_template);
+                    void submitPlan(act.objective_template);
+                  }}
+                  title={act.description}
+                  className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-bg)] px-2.5 py-1 text-left text-[11px] font-medium text-[var(--wf-text)] hover:border-[var(--wf-primary)]/40 hover:bg-[var(--wf-selected)] disabled:opacity-50"
+                >
+                  {act.requires_approval ? (
+                    <ShieldCheck className="h-3 w-3 text-[var(--wf-warning)]" aria-hidden="true" />
+                  ) : null}
+                  {act.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {/* Example Objectives */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowExamples((prev) => !prev)}
-              className="text-[11px] font-medium text-[var(--wf-primary)] hover:underline"
-            >
-              {showExamples ? "Examples:" : "Show example objectives"}
-            </button>
-            {showExamples
-              ? EXAMPLE_OBJECTIVES.map((ex) => (
-                  <button
-                    key={ex}
-                    type="button"
-                    onClick={() => {
-                      setObjective(ex);
-                      setErrorMsg(null);
-                      inputRef.current?.focus();
-                    }}
-                    className="rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-bg)] px-2 py-0.5 text-left text-[11px] text-[var(--wf-text)] hover:border-[#39777D] hover:bg-[var(--wf-selected)]"
-                  >
-                    {ex}
-                  </button>
-                ))
-              : null}
-          </div>
+          {!activeContext ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowExamples((prev) => !prev)}
+                className="text-[11px] font-medium text-[var(--wf-primary)] hover:underline"
+              >
+                {showExamples ? "Examples:" : "Show example objectives"}
+              </button>
+              {showExamples
+                ? EXAMPLE_OBJECTIVES.map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      onClick={() => {
+                        setObjective(ex);
+                        setErrorMsg(null);
+                        inputRef.current?.focus();
+                      }}
+                      className="rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-bg)] px-2 py-0.5 text-left text-[11px] text-[var(--wf-text)] hover:border-[#39777D] hover:bg-[var(--wf-selected)]"
+                    >
+                      {ex}
+                    </button>
+                  ))
+                : null}
+            </div>
+          ) : null}
 
           {errorMsg ? (
             <div

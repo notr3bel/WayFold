@@ -125,7 +125,11 @@ class DeterministicE2EIntentProvider(IntentProvider):
                 requested_output=OutputFormat.SUMMARY_REPORT,
                 report_type="revenue_summary",
             )
-        elif "top" in lower and "product" in lower:
+        elif (
+            ("top" in lower and "product" in lower)
+            or "these products" in lower
+            or "those products" in lower
+        ):
             compiled = CompiledIntent(
                 intent_type=IntentType.PRODUCT_COMPARISON,
                 primary_objective=objective,

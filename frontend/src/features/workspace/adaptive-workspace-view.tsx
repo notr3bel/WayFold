@@ -1,29 +1,27 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   Calendar,
   CheckCircle2,
   GitBranch,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
 
 import { ErrorState, TableSkeleton } from "@/components/shared/state-views";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ContextProvenanceStrip } from "@/features/intents/context-provenance-strip";
+import { IntentCommandBar } from "@/features/intents/intent-command-bar";
 import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { WorkspaceSectionRenderer } from "@/features/workspace/component-registry";
 import { ExecutionInspector } from "@/features/workspace/execution-inspector";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
-import type { IntentPlanResponse, LayoutSpan, WorkspaceSectionSpec } from "@/types/intent";
+import type { LayoutSpan, WorkspaceSectionSpec } from "@/types/intent";
 
 const LAYOUT_SPAN_CLASSES: Record<LayoutSpan, string> = {
   full: "col-span-12",
@@ -100,8 +98,6 @@ function computeEffectiveSpanClasses(sections: WorkspaceSectionSpec[]): string[]
 
 export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
   const shouldReduceMotion = useReducedMotion();
-  const [followUpPlan, setFollowUpPlan] = useState<IntentPlanResponse | null>(null);
-  const [followUpError, setFollowUpError] = useState<string | null>(null);
 
   const wsQuery = useQuery({
     queryKey: ["workflow-workspace", workflowId],
@@ -109,17 +105,6 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
     refetchInterval: (query) => {
       const st = query.state.data?.status;
       return st === "running" ? 1500 : false;
-    },
-  });
-
-  const followUpMutation = useMutation({
-    mutationFn: (objective: string) => intentsApi.plan(objective),
-    onSuccess: (res) => {
-      setFollowUpError(null);
-      setFollowUpPlan(res);
-    },
-    onError: (err: Error) => {
-      setFollowUpError(err.message);
     },
   });
 
@@ -199,6 +184,12 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
               <span className="font-mono">Executed in {data.execution_duration_ms}ms</span>
             ) : null}
           </div>
+
+          <ContextProvenanceStrip
+            sourceWorkflowId={data.plan.source_workflow_id}
+            sourceWorkflowObjective={data.plan.source_workflow_objective}
+            provenance={data.plan.context_provenance}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -239,67 +230,15 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
             </div>
           )}
 
-          {/* Contextual Follow-Up Actions */}
-          {contextualActions.length > 0 ? (
-            <Card className="border-[var(--wf-border)] bg-[var(--wf-bg)]/70">
-              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[var(--wf-accent)]" aria-hidden="true" />
-                  <div>
-                    <p className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text)]">
-                      Contextual Follow-Up Actions
-                    </p>
-                    <p className="text-xs text-[var(--wf-text-muted)]">
-                      Launch a permission-validated workflow from these findings (preserves this workspace in history).
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {contextualActions.map((act) => (
-                    <Button
-                      key={act.action_key}
-                      size="sm"
-                      variant="secondary"
-                      disabled={followUpMutation.isPending}
-                      onClick={() => followUpMutation.mutate(act.objective_template)}
-                      title={act.description}
-                    >
-                      {act.requires_approval ? (
-                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--wf-warning)]" aria-hidden="true" />
-                      ) : null}
-                      {act.label}
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {followUpError ? (
-            <div className="rounded-[8px] border border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 px-3.5 py-2.5 text-xs text-[var(--wf-error)]">
-              {followUpError}
-            </div>
-          ) : null}
-
-          {followUpPlan?.plan ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
-                  Follow-Up Workflow
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setFollowUpPlan(null)}
-                >
-                  Dismiss
-                </Button>
-              </div>
-              <WorkflowPlanPreview key={followUpPlan.plan.workflow_id} plan={followUpPlan.plan} />
-            </div>
-          ) : null}
+          {/* Context-Aware Continuation Command Bar */}
+          <IntentCommandBar
+            sourceContext={{
+              workflowId: data.workflow_id,
+              objective: data.objective,
+              timeLabel: data.normalized_time_window,
+              contextualSuggestions: contextualActions,
+            }}
+          />
 
           {/* Secondary Execution Inspector */}
           <ExecutionInspector plan={data.plan} execution={data.execution} />
