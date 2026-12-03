@@ -43,10 +43,10 @@ export function AuditTrailView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
           Audit Trail
         </h1>
-        <p className="mt-1 text-sm text-[#65736F]">
+        <p className="mt-1 text-sm text-[var(--wf-text-muted)]">
           Append-only record of intent planning, approvals, execution claims, recovery events, and
           exports.
         </p>
@@ -77,7 +77,7 @@ export function AuditTrailView() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#65736F]"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-text-muted)]"
               aria-hidden="true"
             />
             <Input
@@ -99,7 +99,7 @@ export function AuditTrailView() {
               setOutcomeFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value="">All outcomes</option>
             <option value="success">Success</option>
@@ -126,8 +126,8 @@ export function AuditTrailView() {
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#DDE2DC] bg-[#F5F4EF]/80 text-[11px] font-semibold uppercase tracking-wide text-[#65736F]">
+            <table className="wf-table w-full text-left text-xs">
+              <thead className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/80 text-[11px] font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                 <tr>
                   <th className="px-4 py-3">Timestamp (UTC)</th>
                   <th className="px-4 py-3">Action</th>
@@ -137,13 +137,13 @@ export function AuditTrailView() {
                   <th className="px-4 py-3 text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DDE2DC] bg-white">
+              <tbody className="divide-y divide-[var(--wf-border)] bg-[var(--wf-surface)]">
                 {auditQuery.data.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F5F4EF]/40">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#65736F]">
+                  <tr key={item.id} className="hover:bg-[var(--wf-hover)]/40">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--wf-text-muted)]">
                       {formatUtcDateTime(item.created_at)}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-[#243337]">
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-[var(--wf-text)]">
                       {item.action}
                     </td>
                     <td className="px-4 py-3">
@@ -151,25 +151,25 @@ export function AuditTrailView() {
                         className={cn(
                           "inline-flex rounded-[6px] border px-2 py-0.5 font-mono text-[10px] font-medium uppercase",
                           item.outcome === "success"
-                            ? "border-[#287451]/30 bg-[#287451]/10 text-[#287451]"
+                            ? "border-[var(--wf-success)]/30 bg-[var(--wf-success)]/10 text-[var(--wf-success)]"
                             : item.outcome === "failure"
-                              ? "border-[#B63E3E]/30 bg-[#B63E3E]/10 text-[#B63E3E]"
+                              ? "border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 text-[var(--wf-error)]"
                               : item.outcome === "warning"
-                                ? "border-[#9A681C]/30 bg-[#9A681C]/10 text-[#9A681C]"
-                                : "border-[#326D91]/30 bg-[#326D91]/10 text-[#326D91]"
+                                ? "border-[var(--wf-warning)]/30 bg-[var(--wf-warning)]/10 text-[var(--wf-warning)]"
+                                : "border-[var(--wf-info)]/30 bg-[var(--wf-info)]/10 text-[var(--wf-info)]"
                         )}
                       >
                         {item.outcome}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-[#243337]">
+                    <td className="px-4 py-3 text-[var(--wf-text)]">
                       {item.actor_email ?? item.actor_user_id ?? "system"}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#65736F]">
+                    <td className="px-4 py-3 font-mono text-[11px] text-[var(--wf-text-muted)]">
                       {item.resource_type === "workflow_run" && item.resource_id ? (
                         <Link
                           href={`/workflows/${item.resource_id}`}
-                          className="inline-flex items-center gap-1 text-[#173E43] hover:underline"
+                          className="inline-flex items-center gap-1 text-[var(--wf-primary)] hover:underline"
                         >
                           {item.resource_id.slice(0, 8)}...
                           <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function AuditTrailView() {
                       <button
                         type="button"
                         onClick={() => setSelectedEvent(item)}
-                        className="font-mono text-[11px] font-medium text-[#173E43] hover:underline"
+                        className="font-mono text-[11px] font-medium text-[var(--wf-primary)] hover:underline"
                       >
                         Inspect
                       </button>
@@ -211,26 +211,26 @@ export function AuditTrailView() {
         title={selectedEvent ? `Audit Event: ${selectedEvent.action}` : "Audit Event"}
       >
         {selectedEvent ? (
-          <div className="space-y-3 text-xs text-[#243337]">
-            <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/70 p-3">
+          <div className="space-y-3 text-xs text-[var(--wf-text)]">
+            <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/70 p-3">
               <div>
-                <p className="text-[10px] uppercase text-[#65736F]">Event ID</p>
+                <p className="text-[10px] uppercase text-[var(--wf-text-muted)]">Event ID</p>
                 <p className="font-mono text-[11px]">{selectedEvent.id}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#65736F]">Timestamp</p>
+                <p className="text-[10px] uppercase text-[var(--wf-text-muted)]">Timestamp</p>
                 <p className="font-mono text-[11px]">
                   {formatUtcDateTime(selectedEvent.created_at)}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#65736F]">Actor</p>
+                <p className="text-[10px] uppercase text-[var(--wf-text-muted)]">Actor</p>
                 <p className="font-mono text-[11px]">
                   {selectedEvent.actor_email ?? selectedEvent.actor_user_id ?? "system"}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#65736F]">Correlation ID</p>
+                <p className="text-[10px] uppercase text-[var(--wf-text-muted)]">Correlation ID</p>
                 <p className="font-mono text-[11px]">
                   {selectedEvent.correlation_id ?? "—"}
                 </p>
@@ -238,10 +238,10 @@ export function AuditTrailView() {
             </div>
 
             <div>
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#65736F]">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                 Sanitized Technical Metadata
               </p>
-              <pre className="max-h-72 overflow-auto rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-3 font-mono text-[11px] text-[#243337]">
+              <pre className="max-h-72 overflow-auto rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-3 font-mono text-[11px] text-[var(--wf-text)]">
                 {JSON.stringify(selectedEvent.metadata, null, 2)}
               </pre>
             </div>
@@ -263,15 +263,15 @@ function SummaryMetric({
 }) {
   const toneClass =
     tone === "success"
-      ? "text-[#287451]"
+      ? "text-[var(--wf-success)]"
       : tone === "error"
-        ? "text-[#B63E3E]"
+        ? "text-[var(--wf-error)]"
         : tone === "warning"
-          ? "text-[#9A681C]"
-          : "text-[#243337]";
+          ? "text-[var(--wf-warning)]"
+          : "text-[var(--wf-text)]";
   return (
     <Card className="p-4">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-[#65736F]">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--wf-text-muted)]">{label}</p>
       <p className={cn("mt-1 font-mono text-xl font-semibold", toneClass)}>{value}</p>
     </Card>
   );

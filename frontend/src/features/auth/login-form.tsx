@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { WayfoldLogo } from "@/components/shared/wayfold-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -72,14 +73,17 @@ export function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5F4EF] px-4 py-12">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--wf-bg)] px-4 py-12 text-[var(--wf-text)]">
+      <div className="absolute top-4 right-4">
+        <ThemeSwitcher />
+      </div>
       <div className="w-full max-w-[420px]">
         <div className="mb-8 flex flex-col items-center text-center">
           <WayfoldLogo />
-          <h1 className="mt-5 font-heading text-2xl font-bold tracking-tight text-[#243337]">
+          <h1 className="mt-5 font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
             Sign in to Wayfold
           </h1>
-          <p className="mt-1.5 text-sm text-[#65736F]">
+          <p className="mt-1.5 text-sm text-[var(--wf-text-muted)]">
             A shorter way to everything. Enterprise Operations Workspace.
           </p>
         </div>
@@ -89,12 +93,12 @@ export function LoginForm() {
             {!configured ? (
               <div
                 role="alert"
-                className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[#9A681C]/30 bg-[#9A681C]/10 p-3 text-xs text-[#243337]"
+                className="mb-4 flex items-start gap-2.5 rounded-[8px] border border-[var(--wf-warning)]/30 bg-[var(--wf-warning-bg)] p-3 text-xs text-[var(--wf-text)]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#9A681C]" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wf-warning)]" />
                 <div>
                   <p className="font-semibold">Supabase Configuration Required</p>
-                  <p className="mt-0.5 text-[#65736F]">
+                  <p className="mt-0.5 text-[var(--wf-text-muted)]">
                     Configure <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
                     <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to enable
                     authentication.
@@ -106,7 +110,7 @@ export function LoginForm() {
             {expiredNotice ? (
               <div
                 role="status"
-                className="mb-4 rounded-[8px] border border-[#326D91]/30 bg-[#326D91]/10 px-3 py-2 text-xs text-[#326D91]"
+                className="mb-4 rounded-[8px] border border-[var(--wf-info)]/30 bg-[var(--wf-info-bg)] px-3 py-2 text-xs text-[var(--wf-info)]"
               >
                 {expiredNotice}
               </div>
@@ -115,7 +119,7 @@ export function LoginForm() {
             {authError ? (
               <div
                 role="alert"
-                className="mb-4 flex items-start gap-2 rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3 py-2.5 text-xs text-[#B63E3E]"
+                className="mb-4 flex items-start gap-2 rounded-[8px] border border-[var(--wf-error)]/30 bg-[var(--wf-error-bg)] px-3 py-2.5 text-xs text-[var(--wf-error)]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{authError}</span>
@@ -126,7 +130,7 @@ export function LoginForm() {
               <div>
                 <label
                   htmlFor="email"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#65736F]"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]"
                 >
                   Work Email
                 </label>
@@ -139,7 +143,7 @@ export function LoginForm() {
                   {...register("email")}
                 />
                 {errors.email ? (
-                  <p role="alert" className="mt-1 text-xs text-[#B63E3E]">
+                  <p role="alert" className="mt-1 text-xs text-[var(--wf-error)]">
                     {errors.email.message}
                   </p>
                 ) : null}
@@ -148,7 +152,7 @@ export function LoginForm() {
               <div>
                 <label
                   htmlFor="password"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#65736F]"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]"
                 >
                   Password
                 </label>
@@ -161,7 +165,7 @@ export function LoginForm() {
                   {...register("password")}
                 />
                 {errors.password ? (
-                  <p role="alert" className="mt-1 text-xs text-[#B63E3E]">
+                  <p role="alert" className="mt-1 text-xs text-[var(--wf-error)]">
                     {errors.password.message}
                   </p>
                 ) : null}
@@ -189,7 +193,7 @@ export function LoginForm() {
           </CardContent>
         </Card>
 
-        <p className="mt-6 text-center text-xs text-[#65736F]">
+        <p className="mt-6 text-center text-xs text-[var(--wf-text-muted)]">
           Protected by organization RBAC and Supabase Auth. Public registration is disabled.
         </p>
       </div>

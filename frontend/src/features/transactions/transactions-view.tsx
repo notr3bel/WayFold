@@ -74,10 +74,10 @@ export function TransactionsView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
           Transactions
         </h1>
-        <p className="mt-1 text-sm text-[#65736F]">
+        <p className="mt-1 text-sm text-[var(--wf-text-muted)]">
           Inspect payment settlements, line items, gateway lifecycle events, and failure diagnostics.
         </p>
       </div>
@@ -87,7 +87,7 @@ export function TransactionsView() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#65736F]"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-text-muted)]"
               aria-hidden="true"
             />
             <Input
@@ -109,7 +109,7 @@ export function TransactionsView() {
               setStatus(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value="">All statuses</option>
             <option value="succeeded">Succeeded</option>
@@ -125,7 +125,7 @@ export function TransactionsView() {
               setPaymentMethod(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value="">All payment methods</option>
             <option value="corporate_card">Corporate Card</option>
@@ -141,7 +141,7 @@ export function TransactionsView() {
               setDateDays(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
@@ -169,9 +169,9 @@ export function TransactionsView() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
+                <table className="wf-table w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#DDE2DC] bg-[#F5F4EF]/70 text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+                    <tr className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/70 text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                       <th className="px-5 py-3">Reference</th>
                       <th className="px-5 py-3">Customer</th>
                       <th className="px-5 py-3">Method / Gateway</th>
@@ -180,7 +180,7 @@ export function TransactionsView() {
                         <button
                           type="button"
                           onClick={() => toggleSort("amount_cents")}
-                          className="inline-flex items-center gap-1 hover:text-[#243337]"
+                          className="inline-flex items-center gap-1 hover:text-[var(--wf-text)]"
                         >
                           Amount
                           <ArrowUpDown className="h-3 w-3" />
@@ -190,7 +190,7 @@ export function TransactionsView() {
                         <button
                           type="button"
                           onClick={() => toggleSort("occurred_at")}
-                          className="inline-flex items-center gap-1 hover:text-[#243337]"
+                          className="inline-flex items-center gap-1 hover:text-[var(--wf-text)]"
                         >
                           Occurred
                           <ArrowUpDown className="h-3 w-3" />
@@ -198,42 +198,42 @@ export function TransactionsView() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DDE2DC]">
+                  <tbody className="divide-y divide-[var(--wf-border)]">
                     {listQuery.data!.items.map((tx) => (
                       <tr
                         key={tx.id}
                         onClick={() => setSelectedId(tx.id)}
-                        className="cursor-pointer hover:bg-[#E6EFED]/40"
+                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
                       >
-                        <td className="px-5 py-3 font-mono text-xs font-medium text-[#173E43]">
+                        <td className="px-5 py-3 font-mono text-xs font-medium text-[var(--wf-primary)]">
                           {tx.reference}
                         </td>
                         <td className="px-5 py-3">
-                          <div className="text-sm font-medium text-[#243337]">
+                          <div className="text-sm font-medium text-[var(--wf-text)]">
                             {tx.customer_name}
                           </div>
-                          <div className="text-xs text-[#65736F]">{tx.customer_email}</div>
+                          <div className="text-xs text-[var(--wf-text-muted)]">{tx.customer_email}</div>
                         </td>
                         <td className="px-5 py-3">
-                          <div className="text-xs font-medium text-[#243337]">
+                          <div className="text-xs font-medium text-[var(--wf-text)]">
                             {tx.payment_gateway}
                           </div>
-                          <div className="font-mono text-[11px] text-[#65736F]">
+                          <div className="font-mono text-[11px] text-[var(--wf-text-muted)]">
                             {tx.payment_method}
                           </div>
                         </td>
                         <td className="px-5 py-3">
                           <StatusBadge status={tx.status} />
                           {tx.failure_code ? (
-                            <p className="mt-1 font-mono text-[10px] text-[#B63E3E]">
+                            <p className="mt-1 font-mono text-[10px] text-[var(--wf-error)]">
                               {tx.failure_code}
                             </p>
                           ) : null}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[var(--wf-text)]">
                           {formatCurrencyCents(tx.amount_cents, tx.currency)}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#65736F]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text-muted)]">
                           {formatUtcDateTime(tx.occurred_at)}
                         </td>
                       </tr>
@@ -269,29 +269,29 @@ export function TransactionsView() {
           <ErrorState message={detailQuery.error.message} />
         ) : detailQuery.data ? (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-4 rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-4 sm:grid-cols-3">
               <div>
-                <p className="text-xs text-[#65736F]">Status</p>
+                <p className="text-xs text-[var(--wf-text-muted)]">Status</p>
                 <div className="mt-1">
                   <StatusBadge status={detailQuery.data.status} />
                 </div>
               </div>
               <div>
-                <p className="text-xs text-[#65736F]">Amount</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#243337]">
+                <p className="text-xs text-[var(--wf-text-muted)]">Amount</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-text)]">
                   {formatCurrencyCents(detailQuery.data.amount_cents, detailQuery.data.currency)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#65736F]">Customer</p>
-                <p className="mt-1 text-sm font-medium text-[#243337]">
+                <p className="text-xs text-[var(--wf-text-muted)]">Customer</p>
+                <p className="mt-1 text-sm font-medium text-[var(--wf-text)]">
                   {detailQuery.data.customer_name}
                 </p>
               </div>
             </div>
 
             {detailQuery.data.failure_reason ? (
-              <div className="rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 p-3 text-xs text-[#B63E3E]">
+              <div className="rounded-[8px] border border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 p-3 text-xs text-[var(--wf-error)]">
                 <span className="font-mono font-semibold">
                   {detailQuery.data.failure_code}:
                 </span>{" "}
@@ -300,22 +300,22 @@ export function TransactionsView() {
             ) : null}
 
             <div>
-              <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+              <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                 Line Items
               </h3>
-              <div className="mt-2 divide-y divide-[#DDE2DC] rounded-[8px] border border-[#DDE2DC]">
+              <div className="mt-2 divide-y divide-[var(--wf-border)] rounded-[8px] border border-[var(--wf-border)]">
                 {detailQuery.data.items.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-center justify-between px-3.5 py-2.5 text-xs"
                   >
                     <div>
-                      <p className="font-medium text-[#243337]">{item.product_name}</p>
-                      <p className="font-mono text-[11px] text-[#65736F]">
+                      <p className="font-medium text-[var(--wf-text)]">{item.product_name}</p>
+                      <p className="font-mono text-[11px] text-[var(--wf-text-muted)]">
                         {item.product_sku} × {item.quantity}
                       </p>
                     </div>
-                    <span className="font-mono font-semibold text-[#243337]">
+                    <span className="font-mono font-semibold text-[var(--wf-text)]">
                       {formatCurrencyCents(item.total_cents)}
                     </span>
                   </div>
@@ -324,25 +324,25 @@ export function TransactionsView() {
             </div>
 
             <div>
-              <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+              <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                 Payment Lifecycle Events
               </h3>
               <div className="mt-2 space-y-2">
                 {detailQuery.data.events.map((ev) => (
                   <div
                     key={ev.id}
-                    className="rounded-[8px] border border-[#DDE2DC] bg-white p-3 text-xs"
+                    className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-semibold text-[#173E43]">
+                      <span className="font-mono font-semibold text-[var(--wf-primary)]">
                         {ev.event_type}
                       </span>
-                      <span className="font-mono text-[11px] text-[#65736F]">
+                      <span className="font-mono text-[11px] text-[var(--wf-text-muted)]">
                         {ev.latency_ms !== null ? `${ev.latency_ms}ms • ` : ""}
                         {formatUtcDateTime(ev.occurred_at)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[#243337]">{ev.message}</p>
+                    <p className="mt-1 text-[var(--wf-text)]">{ev.message}</p>
                   </div>
                 ))}
               </div>

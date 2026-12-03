@@ -38,13 +38,13 @@ export function WorkflowGraph({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-heading text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+        <span className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
           Execution Stages — Topological Waves ({steps.length} steps, {parallelGroups.length} stages)
         </span>
         <div
           role="group"
           aria-label="Workflow visualization mode"
-          className="inline-flex rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-0.5"
+          className="inline-flex rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-0.5"
         >
           <button
             type="button"
@@ -53,8 +53,8 @@ export function WorkflowGraph({
             className={cn(
               "inline-flex items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs font-medium",
               viewMode === "dag"
-                ? "bg-white text-[#173E43]"
-                : "text-[#65736F] hover:text-[#243337]"
+                ? "bg-[var(--wf-surface)] text-[var(--wf-primary)]"
+                : "text-[var(--wf-text-muted)] hover:text-[var(--wf-text)]"
             )}
           >
             <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
@@ -67,8 +67,8 @@ export function WorkflowGraph({
             className={cn(
               "inline-flex items-center gap-1 rounded-[6px] px-2.5 py-1 text-xs font-medium",
               viewMode === "list"
-                ? "bg-white text-[#173E43]"
-                : "text-[#65736F] hover:text-[#243337]"
+                ? "bg-[var(--wf-surface)] text-[var(--wf-primary)]"
+                : "text-[var(--wf-text-muted)] hover:text-[var(--wf-text)]"
             )}
           >
             <List className="h-3.5 w-3.5" aria-hidden="true" />
@@ -78,12 +78,12 @@ export function WorkflowGraph({
       </div>
 
       {viewMode === "dag" ? (
-        <div className="overflow-x-auto rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/60 p-4">
+        <div className="overflow-x-auto rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/60 p-4">
           <div className="flex min-w-max items-stretch gap-4">
             {parallelGroups.map((group, waveIdx) => (
               <div key={waveIdx} className="flex items-center gap-4">
                 <div className="flex flex-col justify-center gap-2.5">
-                  <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#65736F]">
+                  <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--wf-text-muted)]">
                     Stage {waveIdx + 1}
                     {group.length > 1 ? " (Parallel)" : ""}
                   </span>
@@ -103,31 +103,31 @@ export function WorkflowGraph({
                         className={cn(
                           "w-56 rounded-[8px] border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#173E43]",
                           selected
-                            ? "border-[#173E43] bg-[#E6EFED]"
-                            : "border-[#DDE2DC] bg-white hover:border-[#39777D]",
-                          blocked && "border-[#B63E3E]/50 bg-[#B63E3E]/5"
+                            ? "border-[var(--wf-primary)] bg-[var(--wf-selected)]"
+                            : "border-[var(--wf-border)] bg-[var(--wf-surface)] hover:border-[#39777D]",
+                          blocked && "border-[var(--wf-error)]/50 bg-[var(--wf-error)]/5"
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] font-medium text-[#65736F]">
+                          <span className="font-mono text-[10px] font-medium text-[var(--wf-text-muted)]">
                             #{step.step_index + 1} • {step.action_id}
                           </span>
                           {blocked ? (
                             <Lock
-                              className="h-3.5 w-3.5 shrink-0 text-[#B63E3E]"
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--wf-error)]"
                               aria-label="Blocked by policy"
                             />
                           ) : (
                             <ShieldCheck
-                              className="h-3.5 w-3.5 shrink-0 text-[#287451]"
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--wf-success)]"
                               aria-label="Policy permitted"
                             />
                           )}
                         </div>
-                        <p className="mt-1 font-heading text-xs font-semibold text-[#243337]">
+                        <p className="mt-1 font-heading text-xs font-semibold text-[var(--wf-text)]">
                           {step.action_name}
                         </p>
-                        <p className="mt-1 truncate font-mono text-[10px] text-[#65736F]">
+                        <p className="mt-1 truncate font-mono text-[10px] text-[var(--wf-text-muted)]">
                           {step.depends_on.length > 0
                             ? `After: ${step.depends_on.join(", ")}`
                             : "Root step"}
@@ -138,22 +138,22 @@ export function WorkflowGraph({
                               "rounded-[4px] px-1.5 py-0.5 font-mono uppercase",
                               execBadge
                                 ? execBadge.status === "succeeded"
-                                  ? "bg-[#287451]/15 text-[#287451]"
+                                  ? "bg-[var(--wf-success)]/15 text-[var(--wf-success)]"
                                   : execBadge.status === "running"
-                                    ? "bg-[#326D91]/15 text-[#326D91]"
+                                    ? "bg-[var(--wf-info)]/15 text-[var(--wf-info)]"
                                     : execBadge.status === "failed"
-                                      ? "bg-[#B63E3E]/15 text-[#B63E3E]"
-                                      : "bg-[#65736F]/15 text-[#65736F]"
+                                      ? "bg-[var(--wf-error)]/15 text-[var(--wf-error)]"
+                                      : "bg-[var(--wf-surface-muted)] text-[var(--wf-text-muted)]"
                                 : step.risk_level === "high"
-                                  ? "bg-[#B63E3E]/10 text-[#B63E3E]"
+                                  ? "bg-[var(--wf-error)]/10 text-[var(--wf-error)]"
                                   : step.risk_level === "medium"
-                                    ? "bg-[#9A681C]/10 text-[#9A681C]"
-                                    : "bg-[#287451]/10 text-[#287451]"
+                                    ? "bg-[var(--wf-warning)]/10 text-[var(--wf-warning)]"
+                                    : "bg-[var(--wf-success)]/10 text-[var(--wf-success)]"
                             )}
                           >
                             {execBadge ? execBadge.status : `${step.risk_level} risk`}
                           </span>
-                          <span className="font-mono text-[#65736F]">
+                          <span className="font-mono text-[var(--wf-text-muted)]">
                             {execBadge && execBadge.duration_ms !== null && execBadge.duration_ms !== undefined
                               ? `${execBadge.duration_ms}ms`
                               : step.is_read_only
@@ -167,7 +167,7 @@ export function WorkflowGraph({
                 </div>
                 {waveIdx < parallelGroups.length - 1 ? (
                   <ArrowRight
-                    className="h-4 w-4 shrink-0 text-[#65736F]"
+                    className="h-4 w-4 shrink-0 text-[var(--wf-text-muted)]"
                     aria-hidden="true"
                   />
                 ) : null}
@@ -176,7 +176,7 @@ export function WorkflowGraph({
           </div>
         </div>
       ) : (
-        <ol className="divide-y divide-[#DDE2DC] rounded-[8px] border border-[#DDE2DC] bg-white">
+        <ol className="divide-y divide-[var(--wf-border)] rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)]">
           {steps.map((step) => {
             const selected = selectedStepKey === step.step_key;
             return (
@@ -186,21 +186,21 @@ export function WorkflowGraph({
                   onClick={() => onSelectStep(step.step_key)}
                   aria-pressed={selected}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs hover:bg-[#F5F4EF]",
-                    selected && "bg-[#E6EFED]"
+                    "flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs hover:bg-[var(--wf-hover)]",
+                    selected && "bg-[var(--wf-selected)]"
                   )}
                 >
                   <div>
-                    <span className="font-mono font-semibold text-[#173E43]">
+                    <span className="font-mono font-semibold text-[var(--wf-primary)]">
                       {step.step_index + 1}. {step.action_name}
                     </span>
-                    <p className="mt-0.5 text-[#65736F]">
+                    <p className="mt-0.5 text-[var(--wf-text-muted)]">
                       {step.depends_on.length > 0
                         ? `Depends on: ${step.depends_on.join(", ")}`
                         : "Root step (no dependencies)"}
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] uppercase text-[#65736F]">
+                  <span className="font-mono text-[11px] uppercase text-[var(--wf-text-muted)]">
                     {step.risk_level}
                   </span>
                 </button>

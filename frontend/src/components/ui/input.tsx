@@ -9,7 +9,7 @@ export const Input = React.forwardRef<
     ref={ref}
     type={type}
     className={cn(
-      "flex h-9 w-full rounded-[8px] border border-[#DDE2DC] bg-white px-3 py-1.5 text-sm text-[#243337] placeholder:text-[#65736F] focus-visible:border-[#173E43] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#173E43]/25 disabled:cursor-not-allowed disabled:opacity-50",
+      "flex h-9 w-full rounded-[8px] border border-[var(--wf-input-border)] bg-[var(--wf-input-bg)] px-3 py-1.5 text-sm text-[var(--wf-text)] placeholder:text-[var(--wf-text-muted)] focus-visible:border-[var(--wf-focus-ring)] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--wf-focus-ring)]/25 disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}

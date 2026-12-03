@@ -235,7 +235,7 @@ export function WorkflowPlanPreview({
     plan.steps.find((s) => s.step_key === selectedStepKey) ?? plan.steps[0] ?? null;
 
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -244,10 +244,10 @@ export function WorkflowPlanPreview({
               className={cn(
                 "inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-medium uppercase",
                 localStatus === "cancelled"
-                  ? "border-[#65736F]/30 bg-[#65736F]/10 text-[#65736F]"
+                  ? "border-[var(--wf-text-muted)]/30 bg-[var(--wf-surface-muted)] text-[var(--wf-text-muted)]"
                   : plan.permission_outcome === "denied"
-                    ? "border-[#B63E3E]/30 bg-[#B63E3E]/10 text-[#B63E3E]"
-                    : "border-[#287451]/30 bg-[#287451]/10 text-[#287451]"
+                    ? "border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 text-[var(--wf-error)]"
+                    : "border-[var(--wf-success)]/30 bg-[var(--wf-success)]/10 text-[var(--wf-success)]"
               )}
             >
               {localStatus === "cancelled" ? (
@@ -260,7 +260,7 @@ export function WorkflowPlanPreview({
               {localStatus}
             </span>
           </div>
-          <p className="mt-1 font-mono text-[11px] text-[#65736F]">
+          <p className="mt-1 font-mono text-[11px] text-[var(--wf-text-muted)]">
             Plan {plan.workflow_id} • v{plan.plan_version} • {formatUtcDateTime(plan.created_at)}
           </p>
         </div>
@@ -369,55 +369,55 @@ export function WorkflowPlanPreview({
 
         {/* Selected Step Inspector */}
         {selectedStep ? (
-          <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/70 p-4">
+          <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {selectedStep.planning_status === "blocked_by_policy" ? (
-                  <Lock className="h-4 w-4 text-[#B63E3E]" />
+                  <Lock className="h-4 w-4 text-[var(--wf-error)]" />
                 ) : (
-                  <Clock className="h-4 w-4 text-[#173E43]" />
+                  <Clock className="h-4 w-4 text-[var(--wf-primary)]" />
                 )}
-                <h4 className="font-heading text-sm font-semibold text-[#243337]">
+                <h4 className="font-heading text-sm font-semibold text-[var(--wf-text)]">
                   Step {selectedStep.step_index + 1}: {selectedStep.action_name}
                 </h4>
               </div>
-              <span className="font-mono text-xs text-[#65736F]">
+              <span className="font-mono text-xs text-[var(--wf-text-muted)]">
                 {selectedStep.action_id}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#65736F]">{selectedStep.description}</p>
+            <p className="mt-1 text-xs text-[var(--wf-text-muted)]">{selectedStep.description}</p>
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#65736F]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                     Validated Parameters
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowRawJson((prev) => !prev)}
-                    className="font-mono text-[10px] text-[#173E43] hover:underline"
+                    className="font-mono text-[10px] text-[var(--wf-primary)] hover:underline"
                   >
                     {showRawJson ? "Readable view" : "Raw JSON"}
                   </button>
                 </div>
                 {showRawJson ? (
-                  <pre className="mt-1 overflow-x-auto rounded-[6px] border border-[#DDE2DC] bg-white p-2.5 font-mono text-[11px] text-[#243337]">
+                  <pre className="mt-1 overflow-x-auto rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-surface)] p-2.5 font-mono text-[11px] text-[var(--wf-text)]">
                     {JSON.stringify(selectedStep.parameters, null, 2)}
                   </pre>
                 ) : (
-                  <dl className="mt-1 divide-y divide-[#DDE2DC] rounded-[6px] border border-[#DDE2DC] bg-white text-xs">
+                  <dl className="mt-1 divide-y divide-[var(--wf-border)] rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-surface)] text-xs">
                     {Object.entries(selectedStep.parameters).filter(([, v]) => v !== null && v !== undefined).length === 0 ? (
-                      <div className="px-3 py-2 text-[#65736F]">No parameters</div>
+                      <div className="px-3 py-2 text-[var(--wf-text-muted)]">No parameters</div>
                     ) : (
                       Object.entries(selectedStep.parameters)
                         .filter(([, v]) => v !== null && v !== undefined)
                         .map(([k, v]) => (
                           <div key={k} className="flex items-center justify-between gap-2 px-3 py-1.5">
-                            <dt className="font-medium capitalize text-[#65736F]">
+                            <dt className="font-medium capitalize text-[var(--wf-text-muted)]">
                               {k.replace(/_/g, " ")}
                             </dt>
-                            <dd className="break-all font-mono text-[11px] text-[#243337]">
+                            <dd className="break-all font-mono text-[11px] text-[var(--wf-text)]">
                               {String(v)}
                             </dd>
                           </div>
@@ -428,22 +428,22 @@ export function WorkflowPlanPreview({
               </div>
               <div className="space-y-2 text-xs">
                 <div>
-                  <span className="font-semibold text-[#65736F]">Dependencies: </span>
-                  <span className="font-mono text-[#243337]">
+                  <span className="font-semibold text-[var(--wf-text-muted)]">Dependencies: </span>
+                  <span className="font-mono text-[var(--wf-text)]">
                     {selectedStep.depends_on.length > 0
                       ? selectedStep.depends_on.join(", ")
                       : "None (root step)"}
                   </span>
                 </div>
                 <div>
-                  <span className="font-semibold text-[#65736F]">Produced Artifacts: </span>
-                  <span className="font-mono text-[#243337]">
+                  <span className="font-semibold text-[var(--wf-text-muted)]">Produced Artifacts: </span>
+                  <span className="font-mono text-[var(--wf-text)]">
                     {selectedStep.output_artifacts.join(", ") || "None"}
                   </span>
                 </div>
                 <div>
-                  <span className="font-semibold text-[#65736F]">Planning Status: </span>
-                  <span className="font-mono text-[#243337]">
+                  <span className="font-semibold text-[var(--wf-text-muted)]">Planning Status: </span>
+                  <span className="font-mono text-[var(--wf-text)]">
                     {selectedStep.planning_status}
                   </span>
                 </div>
@@ -453,7 +453,7 @@ export function WorkflowPlanPreview({
         ) : null}
 
         {execError ? (
-          <div className="rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3.5 py-2.5 text-xs text-[#B63E3E]">
+          <div className="rounded-[8px] border border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 px-3.5 py-2.5 text-xs text-[var(--wf-error)]">
             {execError}
           </div>
         ) : null}
@@ -462,16 +462,16 @@ export function WorkflowPlanPreview({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-[8px] border border-[#173E43]/20 bg-[#E6EFED]/50 px-3.5 py-2.5 text-xs text-[#173E43]"
+            className="rounded-[8px] border border-[var(--wf-primary)]/20 bg-[var(--wf-selected)]/50 px-3.5 py-2.5 text-xs text-[var(--wf-primary)]"
           >
             {progressText ?? "Executing validated workflow DAG against PostgreSQL..."}
           </div>
         ) : null}
 
         {demoCapabilitiesQuery.data?.enabled && canModify && !needsApproval ? (
-          <div className="rounded-[8px] border border-[#C36C48]/30 bg-[#C36C48]/5 p-3 text-xs">
+          <div className="rounded-[8px] border border-[var(--wf-accent)]/30 bg-[var(--wf-accent)]/5 p-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 font-medium text-[#243337]">
+              <label className="flex items-center gap-2 font-medium text-[var(--wf-text)]">
                 <input
                   type="checkbox"
                   checked={demoFaultEnabled}
@@ -489,7 +489,7 @@ export function WorkflowPlanPreview({
                   aria-label="Target action for synthetic fault"
                   value={demoStepKey}
                   onChange={(e) => setDemoStepKey(e.target.value)}
-                  className="h-8 rounded-[6px] border border-[#DDE2DC] bg-white px-2 text-xs text-[#243337]"
+                  className="h-8 rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-2 text-xs text-[var(--wf-text)]"
                 >
                   {plan.steps.map((s) => (
                     <option key={s.step_key} value={s.step_key}>
@@ -501,14 +501,14 @@ export function WorkflowPlanPreview({
                   aria-label="Synthetic fault scenario"
                   value={demoScenario}
                   onChange={(e) => setDemoScenario(e.target.value as DemoFaultScenario)}
-                  className="h-8 rounded-[6px] border border-[#DDE2DC] bg-white px-2 text-xs text-[#243337]"
+                  className="h-8 rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-2 text-xs text-[var(--wf-text)]"
                 >
                   <option value="transient_timeout">Transient timeout (auto-recover)</option>
                   <option value="permanent_failure">Permanent failure (safe stop)</option>
                   <option value="fallback_trigger">Fallback path trigger</option>
                   <option value="simulated_interruption">Simulated interruption (resume)</option>
                 </select>
-                <label className="flex items-center gap-1.5 text-[11px] text-[#243337]">
+                <label className="flex items-center gap-1.5 text-[11px] text-[var(--wf-text)]">
                   <input
                     type="checkbox"
                     checked={demoConfirmed}
@@ -530,8 +530,8 @@ export function WorkflowPlanPreview({
         ) : null}
 
         {plan.diagnostics.optimization_notes.length > 0 ? (
-          <div className="rounded-[8px] border border-[#DDE2DC] bg-white px-3.5 py-2.5 text-xs text-[#65736F]">
-            <strong className="text-[#243337]">Optimizer Notes:</strong>{" "}
+          <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3.5 py-2.5 text-xs text-[var(--wf-text-muted)]">
+            <strong className="text-[var(--wf-text)]">Optimizer Notes:</strong>{" "}
             {plan.diagnostics.optimization_notes.join(" ")}
           </div>
         ) : null}
@@ -550,12 +550,12 @@ function MetaTile({
   sub: string;
 }) {
   return (
-    <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/70 p-3">
-      <p className="text-[11px] font-medium text-[#65736F]">{label}</p>
-      <p className="mt-1 break-words font-heading text-xs font-semibold text-[#243337]">
+    <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/70 p-3">
+      <p className="text-[11px] font-medium text-[var(--wf-text-muted)]">{label}</p>
+      <p className="mt-1 break-words font-heading text-xs font-semibold text-[var(--wf-text)]">
         {value}
       </p>
-      <p className="mt-0.5 break-words font-mono text-[10px] text-[#65736F]">{sub}</p>
+      <p className="mt-0.5 break-words font-mono text-[10px] text-[var(--wf-text-muted)]">{sub}</p>
     </div>
   );
 }

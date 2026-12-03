@@ -43,10 +43,10 @@ export function CustomersView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
           Customers
         </h1>
-        <p className="mt-1 text-sm text-[#65736F]">
+        <p className="mt-1 text-sm text-[var(--wf-text-muted)]">
           Enterprise accounts, lifetime spend, and customer-level transaction history.
         </p>
       </div>
@@ -54,7 +54,7 @@ export function CustomersView() {
       <Card className="p-4">
         <div className="relative max-w-md">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#65736F]"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-text-muted)]"
             aria-hidden="true"
           />
           <Input
@@ -84,9 +84,9 @@ export function CustomersView() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
+                <table className="wf-table w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#DDE2DC] bg-[#F5F4EF]/70 text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+                    <tr className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/70 text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                       <th className="px-5 py-3">Customer</th>
                       <th className="px-5 py-3">Company / Segment</th>
                       <th className="px-5 py-3">Status</th>
@@ -94,32 +94,32 @@ export function CustomersView() {
                       <th className="px-5 py-3 text-right">Total Spend</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DDE2DC]">
+                  <tbody className="divide-y divide-[var(--wf-border)]">
                     {listQuery.data!.items.map((c) => (
                       <tr
                         key={c.id}
                         onClick={() => setSelectedId(c.id)}
-                        className="cursor-pointer hover:bg-[#E6EFED]/40"
+                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
                       >
                         <td className="px-5 py-3">
-                          <div className="font-medium text-[#243337]">{c.name}</div>
-                          <div className="font-mono text-xs text-[#65736F]">{c.email}</div>
+                          <div className="font-medium text-[var(--wf-text)]">{c.name}</div>
+                          <div className="font-mono text-xs text-[var(--wf-text-muted)]">{c.email}</div>
                         </td>
                         <td className="px-5 py-3">
-                          <div className="text-xs font-medium text-[#243337]">
+                          <div className="text-xs font-medium text-[var(--wf-text)]">
                             {c.company ?? "—"}
                           </div>
-                          <div className="text-[11px] uppercase text-[#65736F]">
+                          <div className="text-[11px] uppercase text-[var(--wf-text-muted)]">
                             {c.segment} • {c.country}
                           </div>
                         </td>
                         <td className="px-5 py-3">
                           <StatusBadge status={c.status} />
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text)]">
                           {c.transaction_count}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[var(--wf-text)]">
                           {formatCurrencyCents(c.total_spent_cents)}
                         </td>
                       </tr>
@@ -170,12 +170,12 @@ export function CustomersView() {
             </div>
 
             <div>
-              <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+              <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                 Recent Purchase History
               </h3>
-              <div className="mt-2 divide-y divide-[#DDE2DC] rounded-[8px] border border-[#DDE2DC]">
+              <div className="mt-2 divide-y divide-[var(--wf-border)] rounded-[8px] border border-[var(--wf-border)]">
                 {detailQuery.data.recent_transactions.length === 0 ? (
-                  <p className="p-4 text-center text-xs text-[#65736F]">
+                  <p className="p-4 text-center text-xs text-[var(--wf-text-muted)]">
                     No transactions recorded for this customer.
                   </p>
                 ) : (
@@ -185,14 +185,14 @@ export function CustomersView() {
                       className="flex items-center justify-between px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <p className="font-mono font-medium text-[#173E43]">{tx.reference}</p>
-                        <p className="text-[11px] text-[#65736F]">
+                        <p className="font-mono font-medium text-[var(--wf-primary)]">{tx.reference}</p>
+                        <p className="text-[11px] text-[var(--wf-text-muted)]">
                           {tx.payment_gateway} • {formatUtcDateTime(tx.occurred_at)}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
                         <StatusBadge status={tx.status} />
-                        <span className="font-mono font-semibold text-[#243337]">
+                        <span className="font-mono font-semibold text-[var(--wf-text)]">
                           {formatCurrencyCents(tx.amount_cents, tx.currency)}
                         </span>
                       </div>
@@ -210,9 +210,9 @@ export function CustomersView() {
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-3">
-      <p className="text-[11px] text-[#65736F]">{label}</p>
-      <p className="mt-1 font-mono text-sm font-semibold text-[#243337]">{value}</p>
+    <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-3">
+      <p className="text-[11px] text-[var(--wf-text-muted)]">{label}</p>
+      <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-text)]">{value}</p>
     </div>
   );
 }

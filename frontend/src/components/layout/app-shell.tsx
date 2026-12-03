@@ -22,6 +22,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { WayfoldLogo } from "@/components/shared/wayfold-logo";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
@@ -111,15 +112,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     (pathname.startsWith("/workflows/") ? "Adaptive Workspace" : "Overview");
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white">
+    <div className="flex h-full flex-col justify-between bg-[var(--wf-surface)]">
       <div>
-        <div className="flex h-14 items-center justify-between border-b border-[#DDE2DC] px-4">
+        <div className="flex h-14 items-center justify-between border-b border-[var(--wf-border)] px-4">
           <Link href="/" className="focus-visible:rounded-[6px]">
             <WayfoldLogo />
           </Link>
           <button
             type="button"
-            className="rounded-[6px] p-1 text-[#65736F] hover:bg-[#F5F4EF] lg:hidden"
+            className="rounded-[6px] p-1 text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] lg:hidden"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Close navigation menu"
           >
@@ -130,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label="Primary navigation" className="space-y-5 px-3 py-4">
           {NAV_SECTIONS.map((section) => (
             <div key={section.title}>
-              <p className="px-2.5 text-[11px] font-semibold tracking-wider text-[#65736F]">
+              <p className="px-2.5 text-[11px] font-semibold tracking-wider text-[var(--wf-text-muted)]">
                 {section.title}
               </p>
               <ul className="mt-1.5 space-y-0.5">
@@ -149,14 +150,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                         className={cn(
                           "flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-sm font-medium transition-colors",
                           active
-                            ? "bg-[#E6EFED] text-[#173E43]"
-                            : "text-[#243337] hover:bg-[#F5F4EF]"
+                            ? "bg-[var(--wf-selected)] text-[var(--wf-primary)]"
+                            : "text-[var(--wf-text)] hover:bg-[var(--wf-hover)]"
                         )}
                       >
                         <Icon
                           className={cn(
                             "h-4 w-4 shrink-0",
-                            active ? "text-[#173E43]" : "text-[#65736F]"
+                            active ? "text-[var(--wf-primary)]" : "text-[var(--wf-text-muted)]"
                           )}
                           aria-hidden="true"
                         />
@@ -171,17 +172,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </div>
 
-      <div className="border-t border-[#DDE2DC] p-3">
-        <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] px-3 py-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#243337]">
-            <Building2 className="h-3.5 w-3.5 text-[#173E43]" aria-hidden="true" />
+      <div className="border-t border-[var(--wf-border)] p-3">
+        <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] px-3 py-2.5">
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--wf-text)]">
+            <Building2 className="h-3.5 w-3.5 text-[var(--wf-primary)]" aria-hidden="true" />
             <span className="truncate">
               {userContext?.organization.name ?? "Organization"}
             </span>
           </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-[#65736F]">
+          <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--wf-text-muted)]">
             <span>Role</span>
-            <span className="font-mono font-medium text-[#173E43]">
+            <span className="font-mono font-medium text-[var(--wf-primary)]">
               {userContext?.role ?? "—"}
             </span>
           </div>
@@ -191,9 +192,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F5F4EF]">
+    <div className="flex min-h-screen bg-[var(--wf-bg)] text-[var(--wf-text)]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-60 shrink-0 border-r border-[#DDE2DC] bg-white lg:block">
+      <aside className="hidden w-60 shrink-0 border-r border-[var(--wf-border)] bg-[var(--wf-surface)] lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
       </aside>
 
@@ -201,11 +202,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#243337]/40"
+            className="fixed inset-0 bg-[var(--wf-overlay)]"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-64 border-r border-[#DDE2DC] bg-white">
+          <aside className="relative z-10 w-64 border-r border-[var(--wf-border)] bg-[var(--wf-surface)]">
             {sidebarContent}
           </aside>
         </div>
@@ -213,11 +214,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[#DDE2DC] bg-white px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[var(--wf-border)] bg-[var(--wf-surface)] px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              className="rounded-[6px] border border-[#DDE2DC] p-1.5 text-[#243337] hover:bg-[#F5F4EF] lg:hidden"
+              className="rounded-[6px] border border-[var(--wf-border)] p-1.5 text-[var(--wf-text)] hover:bg-[var(--wf-hover)] lg:hidden"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
             >
@@ -227,35 +228,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
               <Link
                 href="/"
-                className="hidden text-[#65736F] hover:text-[#173E43] sm:inline"
+                className="hidden text-[var(--wf-text-muted)] hover:text-[var(--wf-primary)] sm:inline"
               >
                 Wayfold
               </Link>
               <ChevronRight
-                className="hidden h-3.5 w-3.5 text-[#65736F] sm:inline"
+                className="hidden h-3.5 w-3.5 text-[var(--wf-text-muted)] sm:inline"
                 aria-hidden="true"
               />
               {pathname.startsWith("/workflows/") ? (
                 <>
                   <Link
                     href="/workflows"
-                    className="hidden text-[#65736F] hover:text-[#173E43] sm:inline"
+                    className="hidden text-[var(--wf-text-muted)] hover:text-[var(--wf-primary)] sm:inline"
                   >
                     Workflows
                   </Link>
                   <ChevronRight
-                    className="hidden h-3.5 w-3.5 text-[#65736F] sm:inline"
+                    className="hidden h-3.5 w-3.5 text-[var(--wf-text-muted)] sm:inline"
                     aria-hidden="true"
                   />
                 </>
               ) : null}
-              <span className="truncate font-heading font-semibold text-[#243337]">
+              <span className="truncate font-heading font-semibold text-[var(--wf-text)]">
                 {pageTitle}
               </span>
             </nav>
           </div>
 
           <div className="flex items-center gap-2.5">
+            <ThemeSwitcher />
+
             {/* Notifications */}
             <div className="relative">
               <button
@@ -263,21 +266,21 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setNotifOpen((prev) => !prev)}
                 aria-label="Operational notifications"
                 aria-expanded={notifOpen}
-                className="relative flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#DDE2DC] bg-white text-[#243337] hover:bg-[#F5F4EF]"
+                className="relative flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] text-[var(--wf-text)] hover:bg-[var(--wf-hover)]"
               >
                 <Bell className="h-4 w-4" />
                 {alerts && alerts.length > 0 ? (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#C36C48]" />
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--wf-accent)]" />
                 ) : null}
               </button>
 
               {notifOpen ? (
-                <div className="absolute right-0 mt-2 w-80 rounded-[10px] border border-[#DDE2DC] bg-white p-3 shadow-sm">
-                  <div className="flex items-center justify-between border-b border-[#DDE2DC] pb-2">
-                    <span className="font-heading text-xs font-semibold text-[#243337]">
+                <div className="absolute right-0 mt-2 w-80 rounded-[10px] border border-[var(--wf-border)] bg-[var(--wf-surface-elevated)] p-3 shadow-sm">
+                  <div className="flex items-center justify-between border-b border-[var(--wf-border)] pb-2">
+                    <span className="font-heading text-xs font-semibold text-[var(--wf-text)]">
                       Operational Alerts
                     </span>
-                    <span className="font-mono text-[11px] text-[#65736F]">
+                    <span className="font-mono text-[11px] text-[var(--wf-text-muted)]">
                       {alerts?.length ?? 0} active
                     </span>
                   </div>
@@ -286,17 +289,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                       alerts.map((alert) => (
                         <div
                           key={alert.id}
-                          className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-2.5 text-xs"
+                          className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-2.5 text-xs"
                         >
-                          <div className="flex items-center gap-1.5 font-semibold text-[#243337]">
-                            <Activity className="h-3.5 w-3.5 text-[#C36C48]" />
+                          <div className="flex items-center gap-1.5 font-semibold text-[var(--wf-text)]">
+                            <Activity className="h-3.5 w-3.5 text-[var(--wf-accent)]" />
                             <span>{alert.title}</span>
                           </div>
-                          <p className="mt-1 text-[#65736F]">{alert.description}</p>
+                          <p className="mt-1 text-[var(--wf-text-muted)]">{alert.description}</p>
                         </div>
                       ))
                     ) : (
-                      <p className="py-3 text-center text-xs text-[#65736F]">
+                      <p className="py-3 text-center text-xs text-[var(--wf-text-muted)]">
                         No active gateway alerts.
                       </p>
                     )}
@@ -306,12 +309,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             {/* Account Summary & Sign Out */}
-            <div className="hidden items-center gap-2 rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] px-2.5 py-1 sm:flex">
+            <div className="hidden items-center gap-2 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] px-2.5 py-1 sm:flex">
               <div className="text-right leading-tight">
-                <p className="text-xs font-medium text-[#243337]">
+                <p className="text-xs font-medium text-[var(--wf-text)]">
                   {userContext?.full_name ?? userContext?.email ?? "Authenticated User"}
                 </p>
-                <p className="font-mono text-[10px] text-[#65736F]">
+                <p className="font-mono text-[10px] text-[var(--wf-text-muted)]">
                   {userContext?.organization.name ?? "Workspace"}
                 </p>
               </div>

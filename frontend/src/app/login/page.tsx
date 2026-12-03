@@ -5,7 +5,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F5F4EF] text-sm text-[#65736F]">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--wf-bg)] text-sm text-[var(--wf-text-muted)]">
           Loading authentication...
         </div>
       }

@@ -162,36 +162,36 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
       {/* Navigation & Task Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#65736F]">
-            <Link href="/" className="inline-flex items-center gap-1 hover:text-[#173E43]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--wf-text-muted)]">
+            <Link href="/" className="inline-flex items-center gap-1 hover:text-[var(--wf-primary)]">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Overview
             </Link>
             <span>/</span>
-            <Link href="/workflows" className="inline-flex items-center gap-1 hover:text-[#173E43]">
+            <Link href="/workflows" className="inline-flex items-center gap-1 hover:text-[var(--wf-primary)]">
               <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
               Workflows
             </Link>
             <span>/</span>
-            <span className="rounded-[6px] border border-[#173E43]/20 bg-[#E6EFED] px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#173E43]">
+            <span className="rounded-[6px] border border-[var(--wf-primary)]/20 bg-[var(--wf-selected)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[var(--wf-primary)]">
               {variantLabel}
             </span>
           </div>
 
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
             {data.objective}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[#65736F]">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--wf-text-muted)]">
             <span className="inline-flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
               {data.normalized_time_window}
             </span>
-            <span className="inline-flex items-center gap-1 font-medium text-[#243337]">
+            <span className="inline-flex items-center gap-1 font-medium text-[var(--wf-text)]">
               {data.verification_status === "passed" ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#287451]" aria-hidden="true" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--wf-success)]" aria-hidden="true" />
               ) : (
-                <AlertTriangle className="h-3.5 w-3.5 text-[#9A681C]" aria-hidden="true" />
+                <AlertTriangle className="h-3.5 w-3.5 text-[var(--wf-warning)]" aria-hidden="true" />
               )}
               {statusLabel} • {verificationLabel}
             </span>
@@ -220,8 +220,8 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
         <>
           {/* Intent-Adaptive Workspace Grid */}
           {sections.length === 0 ? (
-            <Card className="border-[#DDE2DC] bg-white">
-              <CardContent className="p-6 text-center text-sm text-[#65736F]">
+            <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
+              <CardContent className="p-6 text-center text-sm text-[var(--wf-text-muted)]">
                 No workspace sections were produced for this execution ({data.status}).
               </CardContent>
             </Card>
@@ -241,15 +241,15 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
 
           {/* Contextual Follow-Up Actions */}
           {contextualActions.length > 0 ? (
-            <Card className="border-[#DDE2DC] bg-[#F5F4EF]/70">
+            <Card className="border-[var(--wf-border)] bg-[var(--wf-bg)]/70">
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#C36C48]" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-[var(--wf-accent)]" aria-hidden="true" />
                   <div>
-                    <p className="font-heading text-xs font-semibold uppercase tracking-wide text-[#243337]">
+                    <p className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text)]">
                       Contextual Follow-Up Actions
                     </p>
-                    <p className="text-xs text-[#65736F]">
+                    <p className="text-xs text-[var(--wf-text-muted)]">
                       Launch a permission-validated workflow from these findings (preserves this workspace in history).
                     </p>
                   </div>
@@ -265,7 +265,7 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
                       title={act.description}
                     >
                       {act.requires_approval ? (
-                        <ShieldCheck className="h-3.5 w-3.5 text-[#9A681C]" aria-hidden="true" />
+                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--wf-warning)]" aria-hidden="true" />
                       ) : null}
                       {act.label}
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -277,7 +277,7 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
           ) : null}
 
           {followUpError ? (
-            <div className="rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3.5 py-2.5 text-xs text-[#B63E3E]">
+            <div className="rounded-[8px] border border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 px-3.5 py-2.5 text-xs text-[var(--wf-error)]">
               {followUpError}
             </div>
           ) : null}
@@ -285,7 +285,7 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
           {followUpPlan?.plan ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-heading text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+                <span className="font-heading text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                   Follow-Up Workflow
                 </span>
                 <Button

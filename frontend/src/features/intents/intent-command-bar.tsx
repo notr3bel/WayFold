@@ -120,7 +120,7 @@ export function IntentCommandBar() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-[#DDE2DC] bg-white">
+      <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
         <CardContent className="p-4">
           <form
             onSubmit={(e) => {
@@ -131,7 +131,7 @@ export function IntentCommandBar() {
           >
             <div className="relative flex-1">
               <Command
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#173E43]"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-primary)]"
                 aria-hidden="true"
               />
               <Input
@@ -152,12 +152,12 @@ export function IntentCommandBar() {
                     type="button"
                     onClick={handleClear}
                     aria-label="Clear objective"
-                    className="rounded-[4px] p-1 text-[#65736F] hover:bg-[#F5F4EF] hover:text-[#243337]"
+                    className="rounded-[4px] p-1 text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-text)]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 ) : null}
-                <span className="font-mono text-[10px] text-[#65736F]">
+                <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
                   {objective.length}/{MAX_OBJECTIVE_LENGTH}
                 </span>
               </div>
@@ -184,7 +184,7 @@ export function IntentCommandBar() {
             <button
               type="button"
               onClick={() => setShowExamples((prev) => !prev)}
-              className="text-[11px] font-medium text-[#173E43] hover:underline"
+              className="text-[11px] font-medium text-[var(--wf-primary)] hover:underline"
             >
               {showExamples ? "Examples:" : "Show example objectives"}
             </button>
@@ -198,7 +198,7 @@ export function IntentCommandBar() {
                       setErrorMsg(null);
                       inputRef.current?.focus();
                     }}
-                    className="rounded-[6px] border border-[#DDE2DC] bg-[#F5F4EF] px-2 py-0.5 text-left text-[11px] text-[#243337] hover:border-[#39777D] hover:bg-[#E6EFED]"
+                    className="rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-bg)] px-2 py-0.5 text-left text-[11px] text-[var(--wf-text)] hover:border-[#39777D] hover:bg-[var(--wf-selected)]"
                   >
                     {ex}
                   </button>
@@ -209,7 +209,7 @@ export function IntentCommandBar() {
           {errorMsg ? (
             <div
               role="alert"
-              className="mt-3 flex items-start gap-2 rounded-[8px] border border-[#B63E3E]/30 bg-[#B63E3E]/10 px-3 py-2 text-xs text-[#B63E3E]"
+              className="mt-3 flex items-start gap-2 rounded-[8px] border border-[var(--wf-error)]/30 bg-[var(--wf-error)]/10 px-3 py-2 text-xs text-[var(--wf-error)]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{errorMsg}</span>
@@ -220,15 +220,15 @@ export function IntentCommandBar() {
 
       {/* Discriminated Outcome Rendering */}
       {result?.outcome === "clarification_required" && result.clarification ? (
-        <Card className="border-[#326D91]/35 bg-white">
+        <Card className="border-[var(--wf-info)]/35 bg-[var(--wf-surface)]">
           <CardContent className="p-5">
             <div className="flex items-start gap-3">
-              <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#326D91]" />
+              <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--wf-info)]" />
               <div className="flex-1">
-                <h3 className="font-heading text-sm font-semibold text-[#243337]">
+                <h3 className="font-heading text-sm font-semibold text-[var(--wf-text)]">
                   Clarification Required
                 </h3>
-                <p className="mt-1 text-sm text-[#243337]">{result.clarification.question}</p>
+                <p className="mt-1 text-sm text-[var(--wf-text)]">{result.clarification.question}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {result.clarification.choices.map((choice) => (
                     <Button
@@ -245,7 +245,7 @@ export function IntentCommandBar() {
                     >
                       <span>{choice.label}</span>
                       {choice.description ? (
-                        <span className="font-mono text-[10px] text-[#65736F]">
+                        <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
                           ({choice.description})
                         </span>
                       ) : null}
@@ -259,17 +259,17 @@ export function IntentCommandBar() {
       ) : null}
 
       {result?.outcome === "unsupported" ? (
-        <Card className="border-[#9A681C]/35 bg-white">
+        <Card className="border-[var(--wf-warning)]/35 bg-[var(--wf-surface)]">
           <CardContent className="p-5">
             <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#9A681C]" />
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--wf-warning)]" />
               <div>
-                <h3 className="font-heading text-sm font-semibold text-[#243337]">
+                <h3 className="font-heading text-sm font-semibold text-[var(--wf-text)]">
                   Unsupported Objective
                 </h3>
-                <p className="mt-1 text-sm text-[#65736F]">{result.message}</p>
+                <p className="mt-1 text-sm text-[var(--wf-text-muted)]">{result.message}</p>
                 {result.unsupported_capabilities.length > 0 ? (
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#243337]">
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--wf-text)]">
                     {result.unsupported_capabilities.map((cap) => (
                       <li key={cap}>{cap}</li>
                     ))}
@@ -283,17 +283,17 @@ export function IntentCommandBar() {
 
       {result?.outcome === "denied" ? (
         <div className="space-y-4">
-          <Card className="border-[#B63E3E]/40 bg-white">
+          <Card className="border-[var(--wf-error)]/40 bg-[var(--wf-surface)]">
             <CardContent className="p-5">
               <div className="flex items-start gap-3">
-                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#B63E3E]" />
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--wf-error)]" />
                 <div>
-                  <h3 className="font-heading text-sm font-semibold text-[#B63E3E]">
+                  <h3 className="font-heading text-sm font-semibold text-[var(--wf-error)]">
                     Permission Denied
                   </h3>
-                  <p className="mt-1 text-sm text-[#243337]">{result.message}</p>
+                  <p className="mt-1 text-sm text-[var(--wf-text)]">{result.message}</p>
                   {result.denied_reasons.length > 0 ? (
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#B63E3E]">
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--wf-error)]">
                       {result.denied_reasons.map((reason) => (
                         <li key={reason}>{reason}</li>
                       ))}

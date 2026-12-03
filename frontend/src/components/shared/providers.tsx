@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useUiStore } from "@/stores/ui-store";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -21,6 +22,23 @@ export function Providers({ children }: { children: ReactNode }) {
       })
   );
 
+  const reducedMotion = useUiStore((s) => s.preferences.reducedMotion);
+  const hydratePreferences = useUiStore((s) => s.hydratePreferences);
+  const syncSystemTheme = useUiStore((s) => s.syncSystemTheme);
+
+  useEffect(() => {
+    hydratePreferences();
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      syncSystemTheme(e.matches);
+    };
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, [hydratePreferences, syncSystemTheme]);
+
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
@@ -36,7 +54,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <MotionConfig reducedMotion={reducedMotion === "reduce" ? "always" : "user"}>
+        {children}
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

@@ -49,12 +49,12 @@ function formatCompactCurrencyAxis(dollars: number): string {
 
 function SafeEmptyState({ title, message }: { title: string; message: string }) {
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-xs text-[#65736F]">{message}</p>
+        <p className="text-xs text-[var(--wf-text-muted)]">{message}</p>
       </CardContent>
     </Card>
   );
@@ -79,13 +79,13 @@ function FailureInvestigationFindingsCard({ section, artifact }: WorkspaceSectio
   const confidence = String(artifact.confidence_level ?? "medium");
 
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-[#C36C48]" aria-hidden="true" />
+          <AlertTriangle className="h-4 w-4 text-[var(--wf-accent)]" aria-hidden="true" />
           <CardTitle className="text-base">{section.title}</CardTitle>
         </div>
-        <span className="rounded-[6px] border border-[#173E43]/20 bg-[#E6EFED] px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#173E43]">
+        <span className="rounded-[6px] border border-[var(--wf-primary)]/20 bg-[var(--wf-selected)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[var(--wf-primary)]">
           {confidence} confidence
         </span>
       </CardHeader>
@@ -102,10 +102,10 @@ function FailureInvestigationFindingsCard({ section, artifact }: WorkspaceSectio
 
         {facts.length > 0 ? (
           <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#65736F]">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
               Observed Facts (Verified Database Aggregates)
             </p>
-            <ul className="list-disc space-y-1 pl-4 text-xs text-[#243337]">
+            <ul className="list-disc space-y-1 pl-4 text-xs text-[var(--wf-text)]">
               {facts.map((fact, idx) => (
                 <li key={idx}>{fact}</li>
               ))}
@@ -114,7 +114,7 @@ function FailureInvestigationFindingsCard({ section, artifact }: WorkspaceSectio
         ) : null}
 
         {findings.length > 0 ? (
-          <div className="rounded-[8px] border border-[#173E43]/20 bg-[#E6EFED]/60 p-3 text-xs text-[#173E43]">
+          <div className="rounded-[8px] border border-[var(--wf-primary)]/20 bg-[var(--wf-selected)]/60 p-3 text-xs text-[var(--wf-primary)]">
             <p className="font-semibold">
               Likely Contributing Factor Based on Recorded Transaction Events
             </p>
@@ -137,28 +137,28 @@ function FailureReasonDistributionCard({ section, artifact }: WorkspaceSectionRe
     );
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto" tabIndex={0} aria-label={section.title}>
-          <table className="w-full text-left text-xs">
+          <table className="wf-table w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#DDE2DC] text-[10px] uppercase text-[#65736F]">
+              <tr className="border-b border-[var(--wf-border)] text-[10px] uppercase text-[var(--wf-text-muted)]">
                 <th className="py-1.5 pr-3">Code</th>
                 <th className="py-1.5 pr-3">Reason</th>
                 <th className="py-1.5 pr-3 text-right">Count</th>
                 <th className="py-1.5 text-right">Amount</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DDE2DC]">
+            <tbody className="divide-y divide-[var(--wf-border)]">
               {reasons.map((r, idx) => (
                 <tr key={`${String(r.failure_code)}-${idx}`}>
-                  <td className="py-2 pr-3 font-mono font-medium text-[#243337]">
+                  <td className="py-2 pr-3 font-mono font-medium text-[var(--wf-text)]">
                     {String(r.failure_code)}
                   </td>
-                  <td className="py-2 pr-3 text-[#65736F]">{String(r.failure_reason)}</td>
+                  <td className="py-2 pr-3 text-[var(--wf-text-muted)]">{String(r.failure_reason)}</td>
                   <td className="py-2 pr-3 text-right font-mono">{String(r.count)}</td>
                   <td className="py-2 text-right font-mono">
                     {formatCurrencyCents(Number(r.amount_cents ?? 0))}
@@ -181,23 +181,23 @@ function EvidencePanelCard({ section, artifact }: WorkspaceSectionRenderProps) {
     );
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="divide-y divide-[#DDE2DC]">
+        <div className="divide-y divide-[var(--wf-border)]">
           {events.slice(0, 8).map((ev, idx) => (
             <div key={`${String(ev.transaction_reference)}-${idx}`} className="py-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-medium text-[#243337]">
+                <span className="font-mono font-medium text-[var(--wf-text)]">
                   {String(ev.transaction_reference)} • {String(ev.payment_gateway)}
                 </span>
-                <span className="font-mono text-[10px] text-[#65736F]">
+                <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
                   {formatUtcDateTime(String(ev.occurred_at ?? ""))}
                 </span>
               </div>
-              <p className="mt-0.5 text-[#65736F]">
+              <p className="mt-0.5 text-[var(--wf-text-muted)]">
                 [{String(ev.event_type)}] {String(ev.message)}
               </p>
             </div>
@@ -223,28 +223,36 @@ function GatewayComparisonCard({ section, artifact }: WorkspaceSectionRenderProp
   }));
 
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
-        <CreditCard className="h-4 w-4 text-[#173E43]" aria-hidden="true" />
+        <CreditCard className="h-4 w-4 text-[var(--wf-primary)]" aria-hidden="true" />
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="h-52 w-full" aria-label="Gateway success rate bar chart">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#DDE2DC" />
-              <XAxis dataKey="gateway" tick={{ fontSize: 11, fill: "#65736F" }} />
-              <YAxis unit="%" tick={{ fontSize: 11, fill: "#65736F" }} domain={[0, 100]} />
-              <Tooltip />
-              <Bar dataKey="successPct" name="Success %" fill="#173E43" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="failurePct" name="Failure %" fill="#C36C48" radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--wf-chart-grid)" />
+              <XAxis dataKey="gateway" tick={{ fontSize: 11, fill: "var(--wf-chart-axis)" }} />
+              <YAxis unit="%" tick={{ fontSize: 11, fill: "var(--wf-chart-axis)" }} domain={[0, 100]} />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: "var(--wf-chart-tooltip-bg)",
+                  borderColor: "var(--wf-chart-tooltip-border)",
+                  color: "var(--wf-text)",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                }}
+              />
+              <Bar dataKey="successPct" name="Success %" fill="var(--wf-chart-1)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="failurePct" name="Failure %" fill="var(--wf-chart-3)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
         <div className="overflow-x-auto" tabIndex={0} aria-label={section.title}>
-          <table className="w-full text-left text-xs">
+          <table className="wf-table w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#DDE2DC] text-[10px] uppercase text-[#65736F]">
+              <tr className="border-b border-[var(--wf-border)] text-[10px] uppercase text-[var(--wf-text-muted)]">
                 <th className="py-1.5 pr-3">Gateway</th>
                 <th className="py-1.5 pr-3 text-right">Total</th>
                 <th className="py-1.5 pr-3 text-right">Succeeded</th>
@@ -253,17 +261,17 @@ function GatewayComparisonCard({ section, artifact }: WorkspaceSectionRenderProp
                 <th className="py-1.5 text-right">Succeeded Volume</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DDE2DC]">
+            <tbody className="divide-y divide-[var(--wf-border)]">
               {gateways.map((g) => (
                 <tr key={String(g.payment_gateway)}>
-                  <td className="py-2 pr-3 font-medium text-[#243337]">
+                  <td className="py-2 pr-3 font-medium text-[var(--wf-text)]">
                     {String(g.payment_gateway)}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono">{String(g.total_transactions)}</td>
                   <td className="py-2 pr-3 text-right font-mono">
                     {String(g.succeeded_transactions)}
                   </td>
-                  <td className="py-2 pr-3 text-right font-mono text-[#B63E3E]">
+                  <td className="py-2 pr-3 text-right font-mono text-[var(--wf-error)]">
                     {String(g.failed_transactions)}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono">
@@ -293,22 +301,22 @@ function AffectedCustomersCard({ section, artifact }: WorkspaceSectionRenderProp
     );
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
-          <Users className="h-4 w-4 text-[#173E43]" aria-hidden="true" />
+          <Users className="h-4 w-4 text-[var(--wf-primary)]" aria-hidden="true" />
           <CardTitle className="text-sm">{section.title}</CardTitle>
         </div>
-        <span className="font-mono text-xs text-[#65736F]">
+        <span className="font-mono text-xs text-[var(--wf-text-muted)]">
           {String(artifact.total_affected_customers)} customer(s) •{" "}
           {formatCurrencyCents(Number(artifact.total_affected_amount_cents ?? 0))}
         </span>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto" tabIndex={0} aria-label={section.title}>
-          <table className="w-full text-left text-xs">
+          <table className="wf-table w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#DDE2DC] text-[10px] uppercase text-[#65736F]">
+              <tr className="border-b border-[var(--wf-border)] text-[10px] uppercase text-[var(--wf-text-muted)]">
                 <th className="py-1.5 pr-3">Customer</th>
                 <th className="py-1.5 pr-3">Company</th>
                 <th className="py-1.5 pr-3">Segment</th>
@@ -316,12 +324,12 @@ function AffectedCustomersCard({ section, artifact }: WorkspaceSectionRenderProp
                 <th className="py-1.5 text-right">Affected Amount</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DDE2DC]">
+            <tbody className="divide-y divide-[var(--wf-border)]">
               {customers.map((c) => (
                 <tr key={String(c.customer_id)}>
-                  <td className="py-2 pr-3 font-medium text-[#243337]">{String(c.customer_name)}</td>
-                  <td className="py-2 pr-3 text-[#65736F]">{String(c.company ?? "—")}</td>
-                  <td className="py-2 pr-3 font-mono uppercase text-[#65736F]">
+                  <td className="py-2 pr-3 font-medium text-[var(--wf-text)]">{String(c.customer_name)}</td>
+                  <td className="py-2 pr-3 text-[var(--wf-text-muted)]">{String(c.company ?? "—")}</td>
+                  <td className="py-2 pr-3 font-mono uppercase text-[var(--wf-text-muted)]">
                     {String(c.segment)}
                   </td>
                   <td className="py-2 pr-3 text-right font-mono">
@@ -351,19 +359,19 @@ function TransactionsTableCard({ section, artifact }: WorkspaceSectionRenderProp
     );
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
-        <span className="font-mono text-xs text-[#65736F]">
+        <span className="font-mono text-xs text-[var(--wf-text-muted)]">
           {String(artifact.returned_count ?? records.length)} shown of{" "}
           {String(artifact.total_matching ?? records.length)} matching
         </span>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto" tabIndex={0} aria-label={section.title}>
-          <table className="w-full text-left text-xs">
+          <table className="wf-table w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#DDE2DC] text-[10px] uppercase text-[#65736F]">
+              <tr className="border-b border-[var(--wf-border)] text-[10px] uppercase text-[var(--wf-text-muted)]">
                 <th className="py-1.5 pr-3">Reference</th>
                 <th className="py-1.5 pr-3">Customer</th>
                 <th className="py-1.5 pr-3">Gateway</th>
@@ -372,19 +380,19 @@ function TransactionsTableCard({ section, artifact }: WorkspaceSectionRenderProp
                 <th className="py-1.5 text-right">Amount</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DDE2DC]">
+            <tbody className="divide-y divide-[var(--wf-border)]">
               {records.map((r) => (
                 <tr key={String(r.id)}>
-                  <td className="py-2 pr-3 font-mono font-medium text-[#243337]">
+                  <td className="py-2 pr-3 font-mono font-medium text-[var(--wf-text)]">
                     {String(r.reference)}
                   </td>
-                  <td className="py-2 pr-3 text-[#243337]">{String(r.customer_name)}</td>
-                  <td className="py-2 pr-3 text-[#65736F]">{String(r.payment_gateway)}</td>
+                  <td className="py-2 pr-3 text-[var(--wf-text)]">{String(r.customer_name)}</td>
+                  <td className="py-2 pr-3 text-[var(--wf-text-muted)]">{String(r.payment_gateway)}</td>
                   <td className="py-2 pr-3 font-mono uppercase">{String(r.status)}</td>
-                  <td className="py-2 pr-3 font-mono text-[#65736F]">
+                  <td className="py-2 pr-3 font-mono text-[var(--wf-text-muted)]">
                     {formatUtcDateTime(String(r.occurred_at ?? ""))}
                   </td>
-                  <td className="py-2 text-right font-mono font-medium text-[#243337]">
+                  <td className="py-2 text-right font-mono font-medium text-[var(--wf-text)]">
                     {formatCurrencyCents(Number(r.amount_cents ?? 0))}
                   </td>
                 </tr>
@@ -403,9 +411,9 @@ function ProductRankingCardsCard({ section, artifact }: WorkspaceSectionRenderPr
     return <SafeEmptyState title={section.title} message="No ranked products found." />;
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
-        <Package className="h-4 w-4 text-[#173E43]" aria-hidden="true" />
+        <Package className="h-4 w-4 text-[var(--wf-primary)]" aria-hidden="true" />
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent>
@@ -413,21 +421,21 @@ function ProductRankingCardsCard({ section, artifact }: WorkspaceSectionRenderPr
           {items.slice(0, 6).map((item) => (
             <div
               key={String(item.product_id)}
-              className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/70 p-3"
+              className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/70 p-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold text-[#C36C48]">
+                <span className="font-mono text-xs font-semibold text-[var(--wf-accent)]">
                   #{String(item.rank)}
                 </span>
-                <span className="font-mono text-[10px] text-[#65736F]">{String(item.sku)}</span>
+                <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">{String(item.sku)}</span>
               </div>
-              <p className="mt-1 font-heading text-sm font-semibold text-[#243337]">
+              <p className="mt-1 font-heading text-sm font-semibold text-[var(--wf-text)]">
                 {String(item.name)}
               </p>
-              <p className="mt-2 font-mono text-sm font-semibold text-[#173E43]">
+              <p className="mt-2 font-mono text-sm font-semibold text-[var(--wf-primary)]">
                 {formatCurrencyCents(Number(item.revenue_cents ?? 0))}
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-[#65736F]">
+              <p className="mt-0.5 font-mono text-[11px] text-[var(--wf-text-muted)]">
                 {String(item.units_sold)} units •{" "}
                 {(Number(item.revenue_share_bps ?? 0) / 100).toFixed(1)}% share
               </p>
@@ -450,7 +458,7 @@ function ProductComparisonChartCard({ section, artifact }: WorkspaceSectionRende
     units: Number(p.units_sold ?? 0),
   }));
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title} ($)</CardTitle>
       </CardHeader>
@@ -458,19 +466,26 @@ function ProductComparisonChartCard({ section, artifact }: WorkspaceSectionRende
         <div className="h-56 w-full" aria-label="Product revenue comparison chart">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#DDE2DC" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#65736F" }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--wf-chart-grid)" />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--wf-chart-axis)" }} />
               <YAxis
-                tick={{ fontSize: 11, fill: "#65736F" }}
+                tick={{ fontSize: 11, fill: "var(--wf-chart-axis)" }}
                 tickFormatter={(v) => formatCompactCurrencyAxis(Number(v))}
               />
               <Tooltip
+                contentStyle={{
+                  backgroundColor: "var(--wf-chart-tooltip-bg)",
+                  borderColor: "var(--wf-chart-tooltip-border)",
+                  color: "var(--wf-text)",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                }}
                 formatter={(value) => [
                   formatCurrencyCents(Math.round(Number(value ?? 0) * 100)),
                   "Revenue",
                 ]}
               />
-              <Bar dataKey="revenueDollars" name="Revenue" fill="#173E43" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="revenueDollars" name="Revenue" fill="var(--wf-chart-1)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -485,15 +500,15 @@ function ProductComparisonTableCard({ section, artifact }: WorkspaceSectionRende
     return <SafeEmptyState title={section.title} message="No product metrics available." />;
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto" tabIndex={0} aria-label={section.title}>
-          <table className="w-full text-left text-xs">
+          <table className="wf-table w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#DDE2DC] text-[10px] uppercase text-[#65736F]">
+              <tr className="border-b border-[var(--wf-border)] text-[10px] uppercase text-[var(--wf-text-muted)]">
                 <th className="py-1.5 pr-3">#</th>
                 <th className="py-1.5 pr-3">Product</th>
                 <th className="py-1.5 pr-3">Category</th>
@@ -503,12 +518,12 @@ function ProductComparisonTableCard({ section, artifact }: WorkspaceSectionRende
                 <th className="py-1.5 text-right">Revenue</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DDE2DC]">
+            <tbody className="divide-y divide-[var(--wf-border)]">
               {products.map((p) => (
                 <tr key={String(p.product_id)}>
                   <td className="py-2 pr-3 font-mono">{String(p.rank)}</td>
-                  <td className="py-2 pr-3 font-medium text-[#243337]">{String(p.name)}</td>
-                  <td className="py-2 pr-3 text-[#65736F]">{String(p.category)}</td>
+                  <td className="py-2 pr-3 font-medium text-[var(--wf-text)]">{String(p.name)}</td>
+                  <td className="py-2 pr-3 text-[var(--wf-text-muted)]">{String(p.category)}</td>
                   <td className="py-2 pr-3 text-right font-mono">{String(p.units_sold)}</td>
                   <td className="py-2 pr-3 text-right font-mono">
                     {formatCurrencyCents(Number(p.average_selling_price_cents ?? 0))}
@@ -516,7 +531,7 @@ function ProductComparisonTableCard({ section, artifact }: WorkspaceSectionRende
                   <td className="py-2 pr-3 text-right font-mono">
                     {(Number(p.revenue_contribution_bps ?? 0) / 100).toFixed(1)}%
                   </td>
-                  <td className="py-2 text-right font-mono font-semibold text-[#173E43]">
+                  <td className="py-2 text-right font-mono font-semibold text-[var(--wf-primary)]">
                     {formatCurrencyCents(Number(p.revenue_cents ?? 0))}
                   </td>
                 </tr>
@@ -534,7 +549,7 @@ function RevenueSummaryCard({ section, artifact }: WorkspaceSectionRenderProps) 
     return <SafeEmptyState title={section.title} message="Revenue summary unavailable." />;
   }
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
@@ -572,22 +587,29 @@ function RevenueTrendChartCard({ section, artifact }: WorkspaceSectionRenderProp
     revenueDollars: Number((Number(p.revenue_cents ?? 0) / 100).toFixed(2)),
   }));
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
-        <TrendingUp className="h-4 w-4 text-[#173E43]" aria-hidden="true" />
+        <TrendingUp className="h-4 w-4 text-[var(--wf-primary)]" aria-hidden="true" />
         <CardTitle className="text-sm">{section.title} ($)</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-56 w-full" aria-label="Revenue trend chart">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#DDE2DC" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#65736F" }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--wf-chart-grid)" />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--wf-chart-axis)" }} />
               <YAxis
-                tick={{ fontSize: 11, fill: "#65736F" }}
+                tick={{ fontSize: 11, fill: "var(--wf-chart-axis)" }}
                 tickFormatter={(v) => formatCompactCurrencyAxis(Number(v))}
               />
               <Tooltip
+                contentStyle={{
+                  backgroundColor: "var(--wf-chart-tooltip-bg)",
+                  borderColor: "var(--wf-chart-tooltip-border)",
+                  color: "var(--wf-text)",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                }}
                 formatter={(value) => [
                   formatCurrencyCents(Math.round(Number(value ?? 0) * 100)),
                   "Settled Revenue",
@@ -597,8 +619,8 @@ function RevenueTrendChartCard({ section, artifact }: WorkspaceSectionRenderProp
                 type="monotone"
                 dataKey="revenueDollars"
                 name="Settled Revenue"
-                stroke="#173E43"
-                fill="#E6EFED"
+                stroke="var(--wf-chart-1)"
+                fill="var(--wf-selected)"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -613,9 +635,9 @@ function ReportSummaryCard({ section, artifact }: WorkspaceSectionRenderProps) {
     return <SafeEmptyState title={section.title} message="Report record unavailable." />;
   }
   return (
-    <Card className="border-[#287451]/30 bg-white">
+    <Card className="border-[var(--wf-success)]/30 bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
-        <ShieldCheck className="h-4 w-4 text-[#287451]" aria-hidden="true" />
+        <ShieldCheck className="h-4 w-4 text-[var(--wf-success)]" aria-hidden="true" />
         <CardTitle className="text-sm">{String(artifact.title ?? section.title)}</CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
@@ -697,12 +719,12 @@ function ReportDownloadActionCard({ section, artifact }: WorkspaceSectionRenderP
   }
 
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        <p className="text-xs text-[#65736F]">
+        <p className="text-xs text-[var(--wf-text-muted)]">
           Formula-sanitized live transaction ledger CSV scoped to the verified reporting period.
         </p>
         <Button
@@ -715,7 +737,7 @@ function ReportDownloadActionCard({ section, artifact }: WorkspaceSectionRenderP
           <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
           {downloading ? "Downloading..." : "Download CSV"}
         </Button>
-        {error ? <p className="text-xs text-[#B63E3E]">{error}</p> : null}
+        {error ? <p className="text-xs text-[var(--wf-error)]">{error}</p> : null}
       </CardContent>
     </Card>
   );
@@ -729,17 +751,17 @@ function GenericDetailCard({ section, artifact }: WorkspaceSectionRenderProps) {
     ([k, v]) => k !== "artifact_type" && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")
   );
   return (
-    <Card className="border-[#DDE2DC] bg-white">
+    <Card className="border-[var(--wf-border)] bg-[var(--wf-surface)]">
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
-        <CheckCircle2 className="h-4 w-4 text-[#287451]" aria-hidden="true" />
+        <CheckCircle2 className="h-4 w-4 text-[var(--wf-success)]" aria-hidden="true" />
         <CardTitle className="text-sm">{section.title}</CardTitle>
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
           {entries.slice(0, 9).map(([k, v]) => (
-            <div key={k} className="rounded-[6px] border border-[#DDE2DC] bg-[#F5F4EF]/60 p-2">
-              <dt className="text-[10px] uppercase text-[#65736F]">{k.replace(/_/g, " ")}</dt>
-              <dd className="mt-0.5 font-mono font-medium text-[#243337]">{String(v)}</dd>
+            <div key={k} className="rounded-[6px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/60 p-2">
+              <dt className="text-[10px] uppercase text-[var(--wf-text-muted)]">{k.replace(/_/g, " ")}</dt>
+              <dd className="mt-0.5 font-mono font-medium text-[var(--wf-text)]">{String(v)}</dd>
             </div>
           ))}
         </dl>
@@ -750,9 +772,9 @@ function GenericDetailCard({ section, artifact }: WorkspaceSectionRenderProps) {
 
 function MetricTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF]/70 p-3">
-      <p className="text-[11px] font-medium text-[#65736F]">{label}</p>
-      <p className="mt-1 font-mono text-sm font-semibold text-[#243337]">{value}</p>
+    <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)]/70 p-3">
+      <p className="text-[11px] font-medium text-[var(--wf-text-muted)]">{label}</p>
+      <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-text)]">{value}</p>
     </div>
   );
 }
@@ -788,12 +810,12 @@ export function WorkspaceSectionRenderer({ section, artifact }: WorkspaceSection
   const Component = WORKSPACE_COMPONENT_REGISTRY[section.component_type];
   if (!Component) {
     return (
-      <Card className="border-[#9A681C]/30 bg-white">
+      <Card className="border-[var(--wf-warning)]/30 bg-[var(--wf-surface)]">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{section.title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-xs text-[#9A681C]">
+          <p className="text-xs text-[var(--wf-warning)]">
             Unsupported workspace component type: <code>{section.component_type}</code>.
           </p>
         </CardContent>

@@ -53,10 +53,10 @@ export function ProductsView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
           Products
         </h1>
-        <p className="mt-1 text-sm text-[#65736F]">
+        <p className="mt-1 text-sm text-[var(--wf-text-muted)]">
           Catalog SKUs, pricing tiers, and sales performance derived from settled orders.
         </p>
       </div>
@@ -65,7 +65,7 @@ export function ProductsView() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#65736F]"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-text-muted)]"
               aria-hidden="true"
             />
             <Input
@@ -87,7 +87,7 @@ export function ProductsView() {
               setCategory(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value="">All categories</option>
             {CATEGORIES.map((cat) => (
@@ -113,9 +113,9 @@ export function ProductsView() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
+                <table className="wf-table w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#DDE2DC] bg-[#F5F4EF]/70 text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+                    <tr className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/70 text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                       <th className="px-5 py-3">SKU</th>
                       <th className="px-5 py-3">Product</th>
                       <th className="px-5 py-3">Category</th>
@@ -125,28 +125,28 @@ export function ProductsView() {
                       <th className="px-5 py-3 text-right">Revenue</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DDE2DC]">
+                  <tbody className="divide-y divide-[var(--wf-border)]">
                     {listQuery.data!.items.map((p) => (
                       <tr
                         key={p.id}
                         onClick={() => setSelectedId(p.id)}
-                        className="cursor-pointer hover:bg-[#E6EFED]/40"
+                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
                       >
-                        <td className="px-5 py-3 font-mono text-xs font-medium text-[#173E43]">
+                        <td className="px-5 py-3 font-mono text-xs font-medium text-[var(--wf-primary)]">
                           {p.sku}
                         </td>
-                        <td className="px-5 py-3 font-medium text-[#243337]">{p.name}</td>
-                        <td className="px-5 py-3 text-xs text-[#65736F]">{p.category}</td>
+                        <td className="px-5 py-3 font-medium text-[var(--wf-text)]">{p.name}</td>
+                        <td className="px-5 py-3 text-xs text-[var(--wf-text-muted)]">{p.category}</td>
                         <td className="px-5 py-3">
                           <StatusBadge status={p.is_active ? "active" : "inactive"} />
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text)]">
                           {formatCurrencyCents(p.unit_price_cents, p.currency)}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text)]">
                           {p.units_sold.toLocaleString()}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs font-semibold text-[var(--wf-text)]">
                           {formatCurrencyCents(p.revenue_cents, p.currency)}
                         </td>
                       </tr>
@@ -177,34 +177,34 @@ export function ProductsView() {
           <ErrorState message={detailQuery.error.message} />
         ) : detailQuery.data ? (
           <div className="space-y-4">
-            <p className="text-sm text-[#65736F]">
+            <p className="text-sm text-[var(--wf-text-muted)]">
               {detailQuery.data.description ?? "No description available."}
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-3">
-                <p className="text-[11px] text-[#65736F]">Unit Price</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#243337]">
+              <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-3">
+                <p className="text-[11px] text-[var(--wf-text-muted)]">Unit Price</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-text)]">
                   {formatCurrencyCents(
                     detailQuery.data.unit_price_cents,
                     detailQuery.data.currency
                   )}
                 </p>
               </div>
-              <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-3">
-                <p className="text-[11px] text-[#65736F]">Total Orders</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#243337]">
+              <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-3">
+                <p className="text-[11px] text-[var(--wf-text-muted)]">Total Orders</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-text)]">
                   {detailQuery.data.performance.total_orders.toLocaleString()}
                 </p>
               </div>
-              <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-3">
-                <p className="text-[11px] text-[#65736F]">Units Sold</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#243337]">
+              <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-3">
+                <p className="text-[11px] text-[var(--wf-text-muted)]">Units Sold</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-text)]">
                   {detailQuery.data.performance.units_sold.toLocaleString()}
                 </p>
               </div>
-              <div className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-3">
-                <p className="text-[11px] text-[#65736F]">Gross Revenue</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[#173E43]">
+              <div className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-3">
+                <p className="text-[11px] text-[var(--wf-text-muted)]">Gross Revenue</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-[var(--wf-primary)]">
                   {formatCurrencyCents(
                     detailQuery.data.performance.revenue_cents,
                     detailQuery.data.performance.currency

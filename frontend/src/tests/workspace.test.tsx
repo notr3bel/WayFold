@@ -7,6 +7,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OverviewView } from "@/components/dashboard/overview-view";
 import { AuditTrailView } from "@/features/audit/audit-trail-view";
 import { LoginForm } from "@/features/auth/login-form";
+import { SettingsView } from "@/features/auth/settings-view";
+import { ThemeSwitcher } from "@/components/shared/theme-switcher";
+import {
+  DEFAULT_PREFERENCES,
+  PREFERENCES_STORAGE_KEY,
+  loadPreferences,
+  resolveTheme,
+  sanitizePreferences,
+} from "@/lib/preferences";
+import { useUiStore } from "@/stores/ui-store";
 import { IntentCommandBar } from "@/features/intents/intent-command-bar";
 import { PerformanceInsightsCard } from "@/features/intents/performance-insights-card";
 import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-panel";
@@ -982,6 +992,71 @@ describe("Milestone 5 Recovery, Audit Trail & Performance Insights", () => {
     );
     expect(screen.getAllByRole("button", { name: /resume workflow/i })).toHaveLength(1);
     expect(screen.getByText(/start a fresh workflow instead/i)).toBeInTheDocument();
+  });
+
+  it("handles theme/density/motion preferences, invalid storage fallback, ThemeSwitcher sync, and SettingsView sections", async () => {
+    window.localStorage.setItem(
+      PREFERENCES_STORAGE_KEY,
+      JSON.stringify({ theme: "invalid", density: "bogus", reducedMotion: 123 })
+    );
+    expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
+    expect(sanitizePreferences(null)).toEqual(DEFAULT_PREFERENCES);
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+
+    useUiStore.getState().resetPreferences();
+
+    vi.spyOn(workspaceApi, "getMe").mockResolvedValue({
+      user_id: "u1",
+      email: "viewer@wayfold.example",
+      full_name: "Demo Viewer",
+      organization: { id: "o1", name: "Meridian Commerce", slug: "spectov-ops" },
+      role: "VIEWER",
+    });
+    vi.spyOn(intentsApi, "getDemoFaultCapabilities").mockResolvedValue({
+      enabled: false,
+      scenarios: [],
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ThemeSwitcher />
+        <SettingsView />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText("Demo Viewer")).toBeInTheDocument();
+
+    // Switch to Appearance tab and toggle Dark + Compact + Reduce Motion
+    fireEvent.click(screen.getByRole("tab", { name: /appearance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /dark midnight petrol/i }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    fireEvent.click(screen.getByRole("button", { name: /^compact$/i }));
+    expect(document.documentElement.dataset.density).toBe("compact");
+
+    fireEvent.click(screen.getByRole("button", { name: /reduce motion/i }));
+    expect(document.documentElement.dataset.reducedMotion).toBe("reduce");
+
+    // Verify ThemeSwitcher reflects dark mode
+    expect(screen.getByRole("button", { name: /appearance theme \(dark\)/i })).toBeInTheDocument();
+
+    // Reset restores defaults
+    fireEvent.click(screen.getByRole("button", { name: /reset appearance preferences/i }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.documentElement.dataset.density).toBe("comfortable");
+    expect(document.documentElement.dataset.reducedMotion).toBe("system");
+
+    // Navigate remaining tabs (Intelligence, Security & Access, About Wayfold)
+    fireEvent.click(screen.getByRole("tab", { name: /intelligence/i }));
+    expect(screen.getByText(/read-only policy/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /security & access/i }));
+    expect(screen.getByText(/report generation, approvals, and csv export are restricted/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /about wayfold/i }));
+    expect(screen.getByText(/a shorter way to everything/i)).toBeInTheDocument();
   });
 
   it("renders AuditTrailView summary, rows, and detail dialog, plus PerformanceInsightsCard empty state", async () => {

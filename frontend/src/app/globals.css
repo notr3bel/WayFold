@@ -1,20 +1,110 @@
 @import "tailwindcss";
 
 :root {
+  /* Light Theme — Porcelain & Petrol */
   --wf-bg: #F5F4EF;
   --wf-surface: #FFFFFF;
+  --wf-surface-muted: #E6EFED;
+  --wf-surface-elevated: #FFFFFF;
   --wf-primary: #173E43;
   --wf-primary-hover: #245359;
   --wf-secondary: #39777D;
   --wf-accent: #C36C48;
+  --wf-accent-hover: #AD5C3A;
   --wf-text: #243337;
-  --wf-text-muted: #65736F;
+  --wf-text-secondary: #5B6864;
+  --wf-text-muted: #5F6D69;
+  --wf-text-inverse: #FFFFFF;
   --wf-border: #DDE2DC;
+  --wf-border-strong: #C5CEC7;
   --wf-selected: #E6EFED;
-  --wf-success: #287451;
-  --wf-warning: #9A681C;
-  --wf-error: #B63E3E;
-  --wf-info: #326D91;
+  --wf-hover: #EEF3F1;
+  --wf-input-bg: #FFFFFF;
+  --wf-input-border: #DDE2DC;
+  --wf-focus-ring: #173E43;
+  --wf-overlay: rgba(36, 51, 55, 0.38);
+
+  /* Semantic Status Tokens */
+  --wf-success: #226847;
+  --wf-success-bg: rgba(40, 116, 81, 0.12);
+  --wf-warning: #855814;
+  --wf-warning-bg: rgba(154, 104, 28, 0.12);
+  --wf-error: #A33434;
+  --wf-error-bg: rgba(182, 62, 62, 0.12);
+  --wf-info: #2B5E7E;
+  --wf-info-bg: rgba(50, 109, 145, 0.12);
+
+  /* Data Visualization & Workflow Graph Tokens */
+  --wf-chart-1: #173E43;
+  --wf-chart-2: #39777D;
+  --wf-chart-3: #C36C48;
+  --wf-chart-4: #326D91;
+  --wf-chart-grid: #DDE2DC;
+  --wf-chart-axis: #5F6D69;
+  --wf-chart-tooltip-bg: #FFFFFF;
+  --wf-chart-tooltip-border: #DDE2DC;
+  --wf-skeleton: #E3E7E3;
+  --wf-node-bg: #FFFFFF;
+  --wf-connector: #C5CEC7;
+
+  /* Interface Density Tokens (Comfortable default) */
+  --wf-cell-py: 0.75rem;
+  --wf-cell-px: 1.25rem;
+  --wf-card-pad: 1.25rem;
+}
+
+:root[data-theme="dark"] {
+  /* Dark Theme — Midnight Petrol */
+  --wf-bg: #111B1D;
+  --wf-surface: #192729;
+  --wf-surface-muted: #203436;
+  --wf-surface-elevated: #24383B;
+  --wf-primary: #82BDB5;
+  --wf-primary-hover: #A0D0C9;
+  --wf-secondary: #5C9D99;
+  --wf-accent: #D99A73;
+  --wf-accent-hover: #E5AE8C;
+  --wf-text: #E8EFEB;
+  --wf-text-secondary: #A4B7B4;
+  --wf-text-muted: #93A7A4;
+  --wf-text-inverse: #111B1D;
+  --wf-border: #304244;
+  --wf-border-strong: #405456;
+  --wf-selected: #203436;
+  --wf-hover: #1E2F32;
+  --wf-input-bg: #152123;
+  --wf-input-border: #354A4D;
+  --wf-focus-ring: #82BDB5;
+  --wf-overlay: rgba(8, 14, 15, 0.72);
+
+  /* Semantic Status Tokens */
+  --wf-success: #72C69A;
+  --wf-success-bg: rgba(114, 198, 154, 0.14);
+  --wf-warning: #E3B66A;
+  --wf-warning-bg: rgba(227, 182, 106, 0.15);
+  --wf-error: #F08C8C;
+  --wf-error-bg: rgba(240, 140, 140, 0.15);
+  --wf-info: #80B8DC;
+  --wf-info-bg: rgba(128, 184, 220, 0.14);
+
+  /* Data Visualization & Workflow Graph Tokens */
+  --wf-chart-1: #82BDB5;
+  --wf-chart-2: #5C9D99;
+  --wf-chart-3: #D99A73;
+  --wf-chart-4: #80B8DC;
+  --wf-chart-grid: #2C3D40;
+  --wf-chart-axis: #A4B7B4;
+  --wf-chart-tooltip-bg: #24383B;
+  --wf-chart-tooltip-border: #405456;
+  --wf-skeleton: #24383B;
+  --wf-node-bg: #1E2E30;
+  --wf-connector: #405456;
+}
+
+:root[data-density="compact"] {
+  --wf-cell-py: 0.45rem;
+  --wf-cell-px: 0.9rem;
+  --wf-card-pad: 0.9rem;
 }
 
 @theme inline {
@@ -60,9 +150,18 @@ h6 {
   font-family: var(--font-heading);
 }
 
+/* Density-responsive table & card utilities */
+.wf-table th,
+.wf-table td {
+  padding-top: var(--wf-cell-py);
+  padding-bottom: var(--wf-cell-py);
+  padding-left: var(--wf-cell-px);
+  padding-right: var(--wf-cell-px);
+}
+
 /* Accessible visible focus rings */
 :focus-visible {
-  outline: 2px solid var(--wf-primary);
+  outline: 2px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 
@@ -75,4 +174,13 @@ h6 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+:root[data-reduced-motion="reduce"] *,
+:root[data-reduced-motion="reduce"] *::before,
+:root[data-reduced-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

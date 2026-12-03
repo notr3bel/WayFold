@@ -64,10 +64,10 @@ export function WorkflowsView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
           Workflows
         </h1>
-        <p className="mt-1 text-sm text-[#65736F]">
+        <p className="mt-1 text-sm text-[var(--wf-text-muted)]">
           Persisted intent plans, dependency graphs, execution runs, and verification diagnostics.
         </p>
       </div>
@@ -78,7 +78,7 @@ export function WorkflowsView() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#65736F]"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-text-muted)]"
               aria-hidden="true"
             />
             <Input
@@ -100,7 +100,7 @@ export function WorkflowsView() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value="">All statuses</option>
             {WORKFLOW_STATUS_OPTIONS.map((opt) => (
@@ -126,9 +126,9 @@ export function WorkflowsView() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
+                <table className="wf-table w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#DDE2DC] bg-[#F5F4EF]/70 text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+                    <tr className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/70 text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                       <th className="px-5 py-3">Objective</th>
                       <th className="px-5 py-3">Creator</th>
                       <th className="px-5 py-3">Status</th>
@@ -144,17 +144,17 @@ export function WorkflowsView() {
                       <th className="px-5 py-3 text-right">Workspace</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#DDE2DC]">
+                  <tbody className="divide-y divide-[var(--wf-border)]">
                     {listQuery.data!.items.map((wf) => (
                       <tr
                         key={wf.id}
                         onClick={() => setSelectedId(wf.id)}
-                        className="cursor-pointer hover:bg-[#E6EFED]/40"
+                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
                       >
-                        <td className="max-w-md truncate px-5 py-3 font-medium text-[#243337]">
+                        <td className="max-w-md truncate px-5 py-3 font-medium text-[var(--wf-text)]">
                           {wf.intent_text}
                         </td>
-                        <td className="px-5 py-3 font-mono text-xs text-[#65736F]">
+                        <td className="px-5 py-3 font-mono text-xs text-[var(--wf-text-muted)]">
                           {wf.initiator_email ?? "—"}
                         </td>
                         <td className="px-5 py-3">
@@ -162,23 +162,23 @@ export function WorkflowsView() {
                             className={cn(
                               "inline-flex rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-medium uppercase",
                               wf.status === "planned"
-                                ? "border-[#287451]/30 bg-[#287451]/10 text-[#287451]"
-                                : "border-[#65736F]/30 bg-[#65736F]/10 text-[#65736F]"
+                                ? "border-[var(--wf-success)]/30 bg-[var(--wf-success)]/10 text-[var(--wf-success)]"
+                                : "border-[var(--wf-text-muted)]/30 bg-[var(--wf-surface-muted)] text-[var(--wf-text-muted)]"
                             )}
                           >
                             {wf.status}
                           </span>
                         </td>
-                        <td className="px-5 py-3 font-mono text-xs uppercase text-[#65736F]">
+                        <td className="px-5 py-3 font-mono text-xs uppercase text-[var(--wf-text-muted)]">
                           {wf.risk_level}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#243337]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text)]">
                           {wf.action_count}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#65736F]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text-muted)]">
                           {wf.planning_latency_ms !== null ? `${wf.planning_latency_ms}ms` : "—"}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-[#65736F]">
+                        <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text-muted)]">
                           {formatUtcDateTime(wf.created_at)}
                         </td>
                         <td
@@ -188,7 +188,7 @@ export function WorkflowsView() {
                           {wf.status === "completed" || wf.status === "partially_completed" ? (
                             <Link
                               href={`/workflows/${wf.id}`}
-                              className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[#173E43] hover:underline"
+                              className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--wf-primary)] hover:underline"
                             >
                               Open
                               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -199,12 +199,12 @@ export function WorkflowsView() {
                             <button
                               type="button"
                               onClick={() => setSelectedId(wf.id)}
-                              className="font-mono text-xs font-medium text-[#173E43] hover:underline"
+                              className="font-mono text-xs font-medium text-[var(--wf-primary)] hover:underline"
                             >
                               Inspect
                             </button>
                           ) : (
-                            <span className="font-mono text-xs text-[#65736F]">—</span>
+                            <span className="font-mono text-xs text-[var(--wf-text-muted)]">—</span>
                           )}
                         </td>
                       </tr>

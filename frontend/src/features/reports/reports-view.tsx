@@ -76,10 +76,10 @@ export function ReportsView() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-[#243337]">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-[var(--wf-text)]">
             Reports & Analytics
           </h1>
-          <p className="mt-1 text-sm text-[#65736F]">
+          <p className="mt-1 text-sm text-[var(--wf-text-muted)]">
             Gateway performance, net settlement summaries, and permission-guarded CSV exports.
           </p>
         </div>
@@ -89,7 +89,7 @@ export function ReportsView() {
             aria-label="Report period"
             value={days}
             onChange={(e) => setDays(Number(e.target.value) as 7 | 30 | 90)}
-            className="h-9 rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+            className="h-9 rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
           >
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
@@ -172,9 +172,9 @@ export function ReportsView() {
             <TableSkeleton rows={4} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className="wf-table w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#DDE2DC] bg-[#F5F4EF]/70 text-xs font-semibold uppercase tracking-wide text-[#65736F]">
+                  <tr className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/70 text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                     <th className="px-5 py-3">Gateway</th>
                     <th className="px-5 py-3 text-right">Total</th>
                     <th className="px-5 py-3 text-right">Succeeded</th>
@@ -182,19 +182,19 @@ export function ReportsView() {
                     <th className="px-5 py-3 text-right">Settled Revenue</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DDE2DC]">
+                <tbody className="divide-y divide-[var(--wf-border)]">
                   {(summaryQuery.data?.by_gateway ?? []).map((gw) => (
                     <tr key={gw.payment_gateway}>
-                      <td className="px-5 py-3 font-medium text-[#243337]">
+                      <td className="px-5 py-3 font-medium text-[var(--wf-text)]">
                         {gw.payment_gateway}
                       </td>
                       <td className="px-5 py-3 text-right font-mono text-xs">
                         {gw.total_transactions.toLocaleString()}
                       </td>
-                      <td className="px-5 py-3 text-right font-mono text-xs text-[#287451]">
+                      <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-success)]">
                         {gw.succeeded_transactions.toLocaleString()}
                       </td>
-                      <td className="px-5 py-3 text-right font-mono text-xs text-[#B63E3E]">
+                      <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-error)]">
                         {gw.failed_transactions.toLocaleString()}
                       </td>
                       <td className="px-5 py-3 text-right font-mono text-xs font-semibold">
@@ -216,7 +216,7 @@ export function ReportsView() {
             <div>
               <label
                 htmlFor="report-title"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[#65736F]"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]"
               >
                 Report Title
               </label>
@@ -231,7 +231,7 @@ export function ReportsView() {
             <div>
               <label
                 htmlFor="report-type"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[#65736F]"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]"
               >
                 Report Type
               </label>
@@ -244,7 +244,7 @@ export function ReportsView() {
                   )
                 }
                 disabled={!canMutateOrExport}
-                className="h-9 w-full rounded-[8px] border border-[#DDE2DC] bg-white px-3 text-sm text-[#243337]"
+                className="h-9 w-full rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] px-3 text-sm text-[var(--wf-text)]"
               >
                 <option value="revenue_summary">Revenue Summary</option>
                 <option value="transaction_ledger">Transaction Ledger</option>
@@ -253,14 +253,14 @@ export function ReportsView() {
             </div>
 
             {!canMutateOrExport ? (
-              <p className="rounded-[8px] border border-[#DDE2DC] bg-[#F5F4EF] p-2.5 text-xs text-[#65736F]">
+              <p className="rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-bg)] p-2.5 text-xs text-[var(--wf-text-muted)]">
                 Your role (<span className="font-mono">{meQuery.data?.role ?? "VIEWER"}</span>)
                 is read-only. Report generation requires ANALYST, OPERATOR, or ADMIN.
               </p>
             ) : null}
 
             {createMutation.isError ? (
-              <p className="text-xs text-[#B63E3E]">{createMutation.error.message}</p>
+              <p className="text-xs text-[var(--wf-error)]">{createMutation.error.message}</p>
             ) : null}
 
             <Button
@@ -284,23 +284,23 @@ export function ReportsView() {
         {listQuery.isLoading ? (
           <TableSkeleton rows={3} />
         ) : (listQuery.data ?? []).length === 0 ? (
-          <CardContent className="py-8 text-center text-sm text-[#65736F]">
+          <CardContent className="py-8 text-center text-sm text-[var(--wf-text-muted)]">
             No report snapshots saved yet.
           </CardContent>
         ) : (
-          <div className="divide-y divide-[#DDE2DC]">
+          <div className="divide-y divide-[var(--wf-border)]">
             {listQuery.data!.map((rep) => (
               <div
                 key={rep.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
               >
                 <div>
-                  <p className="font-medium text-[#243337]">{rep.title}</p>
-                  <p className="font-mono text-xs text-[#65736F]">
+                  <p className="font-medium text-[var(--wf-text)]">{rep.title}</p>
+                  <p className="font-mono text-xs text-[var(--wf-text-muted)]">
                     {rep.report_type} • Created {formatUtcDateTime(rep.created_at)}
                   </p>
                 </div>
-                <span className="font-mono text-xs font-semibold text-[#173E43]">
+                <span className="font-mono text-xs font-semibold text-[var(--wf-primary)]">
                   {formatCurrencyCents(Number(rep.summary_json.net_revenue_cents ?? 0))}
                 </span>
               </div>
@@ -324,11 +324,11 @@ function SummaryCard({
   return (
     <Card>
       <CardContent className="p-4">
-        <p className="text-xs font-medium text-[#65736F]">{label}</p>
+        <p className="text-xs font-medium text-[var(--wf-text-muted)]">{label}</p>
         {loading ? (
           <Skeleton className="mt-2 h-7 w-24" />
         ) : (
-          <p className="mt-2 font-heading text-xl font-bold text-[#243337]">{value ?? "—"}</p>
+          <p className="mt-2 font-heading text-xl font-bold text-[var(--wf-text)]">{value ?? "—"}</p>
         )}
       </CardContent>
     </Card>

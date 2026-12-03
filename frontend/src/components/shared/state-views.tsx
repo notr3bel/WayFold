@@ -15,16 +15,16 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <Card className="border-[#B63E3E]/30 bg-white">
+    <Card className="border-[var(--wf-error)]/35 bg-[var(--wf-surface)]">
       <CardContent className="flex flex-col items-start gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <AlertTriangle
-            className="mt-0.5 h-5 w-5 shrink-0 text-[#B63E3E]"
+            className="mt-0.5 h-5 w-5 shrink-0 text-[var(--wf-error)]"
             aria-hidden="true"
           />
           <div>
-            <h3 className="font-heading text-sm font-semibold text-[#243337]">{title}</h3>
-            <p className="mt-0.5 text-sm text-[#65736F]">{message}</p>
+            <h3 className="font-heading text-sm font-semibold text-[var(--wf-text)]">{title}</h3>
+            <p className="mt-0.5 text-sm text-[var(--wf-text-muted)]">{message}</p>
           </div>
         </div>
         {onRetry ? (
@@ -49,16 +49,16 @@ export function EmptyState({
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#DDE2DC] bg-[#F5F4EF] text-[#173E43]">
+        <div className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--wf-border)] bg-[var(--wf-bg)] text-[var(--wf-primary)]">
           <Inbox className="h-5 w-5" aria-hidden="true" />
         </div>
         {badge ? (
-          <span className="mt-3 rounded-[6px] border border-[#C36C48]/30 bg-[#C36C48]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#C36C48]">
+          <span className="mt-3 rounded-[6px] border border-[var(--wf-accent)]/35 bg-[var(--wf-accent)]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--wf-accent)]">
             {badge}
           </span>
         ) : null}
-        <h3 className="mt-3 font-heading text-base font-semibold text-[#243337]">{title}</h3>
-        <p className="mt-1 max-w-md text-sm text-[#65736F]">{description}</p>
+        <h3 className="mt-3 font-heading text-base font-semibold text-[var(--wf-text)]">{title}</h3>
+        <p className="mt-1 max-w-md text-sm text-[var(--wf-text-muted)]">{description}</p>
       </CardContent>
     </Card>
   );
@@ -86,10 +86,11 @@ export function PaginationBar({
   onPageChange: (nextPage: number) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DDE2DC] px-5 py-3 text-xs text-[#65736F]">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--wf-border)] px-5 py-3 text-xs text-[var(--wf-text-muted)]">
       <span>
-        Page <strong className="text-[#243337]">{page}</strong> of{" "}
-        <strong className="text-[#243337]">{Math.max(totalPages, 1)}</strong> ({totalItems.toLocaleString()} records)
+        Page <strong className="text-[var(--wf-text)]">{page}</strong> of{" "}
+        <strong className="text-[var(--wf-text)]">{Math.max(totalPages, 1)}</strong> (
+        {totalItems.toLocaleString()} records)
       </span>
       <div className="flex items-center gap-2">
         <Button

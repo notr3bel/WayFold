@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { Providers } from "@/components/shared/providers";
+import { THEME_INIT_SCRIPT } from "@/lib/preferences";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -34,9 +35,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${manrope.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
-      <body className="min-h-screen bg-[#F5F4EF] text-[#243337] antialiased">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-[var(--wf-bg)] text-[var(--wf-text)] antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -7,37 +7,38 @@ const STATUS_STYLES: Record<
 > = {
   succeeded: {
     label: "Succeeded",
-    classes: "border-[#287451]/25 bg-[#287451]/10 text-[#287451]",
+    classes: "border-[var(--wf-success)]/30 bg-[var(--wf-success-bg)] text-[var(--wf-success)]",
     Icon: CheckCircle2,
   },
   active: {
     label: "Active",
-    classes: "border-[#287451]/25 bg-[#287451]/10 text-[#287451]",
+    classes: "border-[var(--wf-success)]/30 bg-[var(--wf-success-bg)] text-[var(--wf-success)]",
     Icon: CheckCircle2,
   },
   failed: {
     label: "Failed",
-    classes: "border-[#B63E3E]/25 bg-[#B63E3E]/10 text-[#B63E3E]",
+    classes: "border-[var(--wf-error)]/30 bg-[var(--wf-error-bg)] text-[var(--wf-error)]",
     Icon: AlertCircle,
   },
   flagged: {
     label: "Flagged",
-    classes: "border-[#B63E3E]/25 bg-[#B63E3E]/10 text-[#B63E3E]",
+    classes: "border-[var(--wf-error)]/30 bg-[var(--wf-error-bg)] text-[var(--wf-error)]",
     Icon: AlertCircle,
   },
   pending: {
     label: "Pending",
-    classes: "border-[#9A681C]/25 bg-[#9A681C]/10 text-[#9A681C]",
+    classes: "border-[var(--wf-warning)]/30 bg-[var(--wf-warning-bg)] text-[var(--wf-warning)]",
     Icon: Clock,
   },
   inactive: {
     label: "Inactive",
-    classes: "border-[#65736F]/25 bg-[#65736F]/10 text-[#65736F]",
+    classes:
+      "border-[var(--wf-text-muted)]/30 bg-[var(--wf-surface-muted)] text-[var(--wf-text-muted)]",
     Icon: Clock,
   },
   refunded: {
     label: "Refunded",
-    classes: "border-[#326D91]/25 bg-[#326D91]/10 text-[#326D91]",
+    classes: "border-[var(--wf-info)]/30 bg-[var(--wf-info-bg)] text-[var(--wf-info)]",
     Icon: RotateCcw,
   },
 };
@@ -46,7 +47,7 @@ export function StatusBadge({ status }: { status: string }) {
   const normalized = status.toLowerCase();
   const cfg = STATUS_STYLES[normalized] ?? {
     label: status,
-    classes: "border-[#DDE2DC] bg-[#F5F4EF] text-[#243337]",
+    classes: "border-[var(--wf-border)] bg-[var(--wf-surface-muted)] text-[var(--wf-text)]",
     Icon: Clock,
   };
   const { Icon } = cfg;
