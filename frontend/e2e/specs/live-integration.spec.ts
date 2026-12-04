@@ -9,6 +9,13 @@ test.describe("Live Integration Browser Verification @live", () => {
     "Live E2E tests require E2E_LIVE=1 and configured credentials in frontend/.env.e2e.local"
   );
 
+  // Respect production-equivalent sensitive endpoint rate limits (30 req/min) across sequential live tests
+  test.afterEach(async () => {
+    if (isLiveE2EMode()) {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+    }
+  });
+
   test("Scenario A: Failure investigation against live Supabase and Gemini @live", async ({
     page,
     loginAs,
@@ -149,6 +156,7 @@ test.describe("Live Integration Browser Verification @live", () => {
     await expect(page.getByRole("button", { name: /resume workflow/i })).toHaveCount(0);
 
     // 3. Downstream simulated interruption at compose_workspace -> upstream checkpoints reused on resume
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
     await page.goto("/");
     await planObjective(
       page,

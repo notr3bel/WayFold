@@ -22,6 +22,7 @@ from uuid import uuid4
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BACKEND_DIR.parent
 OUT_PATH = ROOT_DIR / "docs" / "benchmarks" / "impact_evidence.json"
+PACKAGED_OUT_PATH = BACKEND_DIR / "app" / "data" / "impact_evidence.json"
 DB_PATH = BACKEND_DIR / "impact_benchmark_temp.db"
 
 os.environ["ENVIRONMENT"] = "test"
@@ -697,8 +698,11 @@ async def run_all() -> BenchmarkEvidenceBundle:
         ],
         scenarios=scenarios,
     )
+    serialized = bundle.model_dump_json(indent=2) + "\n"
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(bundle.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    OUT_PATH.write_text(serialized, encoding="utf-8")
+    PACKAGED_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PACKAGED_OUT_PATH.write_text(serialized, encoding="utf-8")
     return bundle
 
 

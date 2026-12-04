@@ -202,7 +202,7 @@ _IMPACT_EVIDENCE_PATH = (
     Path(__file__).resolve().parents[5] / "docs" / "benchmarks" / "impact_evidence.json"
 )
 _FALLBACK_IMPACT_EVIDENCE_PATH = (
-    Path(__file__).resolve().parents[4] / "docs" / "benchmarks" / "impact_evidence.json"
+    Path(__file__).resolve().parents[3] / "data" / "impact_evidence.json"
 )
 
 

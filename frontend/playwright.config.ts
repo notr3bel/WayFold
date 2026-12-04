@@ -23,10 +23,14 @@ loadEnvFile(path.resolve(__dirname, ".env.e2e.local"));
 const isLive = process.env.E2E_LIVE === "1";
 const isCI = Boolean(process.env.CI);
 const frontendPort = isLive ? 3000 : 3001;
-const baseURL = process.env.E2E_FRONTEND_URL || `http://localhost:${frontendPort}`;
+const baseURL = isLive
+  ? process.env.E2E_FRONTEND_URL || `http://localhost:${frontendPort}`
+  : process.env.E2E_MODE_A_FRONTEND_URL || `http://localhost:${frontendPort}`;
 const backendPort = isLive ? 8000 : 8011;
 const authPort = 54322;
-const backendURL = process.env.E2E_BACKEND_URL || `http://127.0.0.1:${backendPort}`;
+const backendURL = isLive
+  ? process.env.E2E_BACKEND_URL || `http://127.0.0.1:${backendPort}`
+  : process.env.E2E_MODE_A_BACKEND_URL || `http://127.0.0.1:${backendPort}`;
 
 const backendPython =
   process.env.E2E_PYTHON ||
