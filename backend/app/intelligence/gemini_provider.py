@@ -1,6 +1,9 @@
 import asyncio
 import random
+import re
 import time
+from dataclasses import dataclass
+from typing import Any
 
 from app.core.logging import get_logger
 from app.intelligence.errors import (
@@ -38,6 +41,140 @@ def _strip_additional_properties(schema: dict) -> dict:
 
 
 _GEMINI_INTENT_SCHEMA = _strip_additional_properties(CompiledIntent.model_json_schema())
+
+_ALLOWED_PROVIDER_STATUSES = frozenset(
+    {
+        "INVALID_ARGUMENT",
+        "FAILED_PRECONDITION",
+        "PERMISSION_DENIED",
+        "UNAUTHENTICATED",
+        "RESOURCE_EXHAUSTED",
+        "NOT_FOUND",
+    }
+)
+
+_ALLOWED_PROVIDER_REASONS = frozenset(
+    {
+        "API_KEY_INVALID",
+        "API_KEY_SERVICE_BLOCKED",
+        "API_KEY_IP_ADDRESS_BLOCKED",
+        "API_KEY_HTTP_REFERRER_BLOCKED",
+        "FAILED_PRECONDITION",
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "UNAUTHENTICATED",
+        "RESOURCE_EXHAUSTED",
+        "NOT_FOUND",
+    }
+)
+
+_FREE_TIER_REGION_RE = re.compile(r"free[\s_-]*tier.*(not available|region|location)", re.I)
+_LOCATION_UNSUPPORTED_RE = re.compile(
+    r"(user\s+location|location|region|country)\s+is\s+not\s+supported", re.I
+)
+_BILLING_REQUIRED_RE = re.compile(r"\b(billing|enable\s+billing|billing\s+account)\b", re.I)
+_INVALID_API_KEY_RE = re.compile(r"(api[\s_-]*key\s+not\s+valid|invalid\s+api\s+key)", re.I)
+_MODEL_NOT_FOUND_RE = re.compile(r"(models?/[^\s]+\s+is\s+not\s+found|model\s+not\s+found)", re.I)
+_INVALID_PARAMS_RE = re.compile(r"(invalid\s+argument|invalid\s+value|schema|parameter)", re.I)
+
+
+@dataclass(frozen=True, slots=True)
+class _ProviderErrorDiagnostics:
+    provider_status: str | None
+    provider_reason: str | None
+    error_classification: str
+
+
+def _extract_provider_diagnostics(
+    exc: genai_errors.APIError, status_code: int | None
+) -> _ProviderErrorDiagnostics:
+    """Safely extract allowlisted Gemini status/reason codes without logging raw messages or secrets."""
+    details_obj: Any = getattr(exc, "details", None)
+    nested_error = (
+        details_obj.get("error")
+        if isinstance(details_obj, dict) and isinstance(details_obj.get("error"), dict)
+        else {}
+    )
+
+    raw_status = getattr(exc, "status", None) or nested_error.get("status")
+    provider_status: str | None = None
+    if isinstance(raw_status, str):
+        norm_status = raw_status.strip().upper()
+        if norm_status:
+            provider_status = (
+                norm_status if norm_status in _ALLOWED_PROVIDER_STATUSES else "UNEXPECTED_STATUS"
+            )
+
+    raw_reason: str | None = None
+    candidate_lists: list[Any] = []
+    if isinstance(nested_error.get("details"), list):
+        candidate_lists.append(nested_error["details"])
+    if isinstance(details_obj, dict) and isinstance(details_obj.get("details"), list):
+        candidate_lists.append(details_obj["details"])
+
+    for entry_list in candidate_lists:
+        for item in entry_list:
+            if isinstance(item, dict) and isinstance(item.get("reason"), str):
+                candidate = item["reason"].strip().upper()
+                if candidate:
+                    raw_reason = candidate
+                    break
+        if raw_reason:
+            break
+
+    provider_reason: str | None = None
+    if raw_reason:
+        provider_reason = (
+            raw_reason if raw_reason in _ALLOWED_PROVIDER_REASONS else "UNEXPECTED_REASON"
+        )
+
+    # Inspect message in memory only for coarse classification; never log the raw message.
+    raw_msg = getattr(exc, "message", None)
+    if not isinstance(raw_msg, str):
+        nested_msg = nested_error.get("message")
+        raw_msg = nested_msg if isinstance(nested_msg, str) else ""
+
+    if provider_reason in (
+        "API_KEY_INVALID",
+        "API_KEY_SERVICE_BLOCKED",
+        "API_KEY_IP_ADDRESS_BLOCKED",
+        "API_KEY_HTTP_REFERRER_BLOCKED",
+    ):
+        classification = (
+            "INVALID_API_KEY" if provider_reason == "API_KEY_INVALID" else provider_reason
+        )
+    elif _INVALID_API_KEY_RE.search(raw_msg):
+        classification = "INVALID_API_KEY"
+    elif _FREE_TIER_REGION_RE.search(raw_msg):
+        classification = "FREE_TIER_REGION_UNSUPPORTED"
+    elif _LOCATION_UNSUPPORTED_RE.search(raw_msg):
+        classification = "LOCATION_NOT_SUPPORTED"
+    elif _BILLING_REQUIRED_RE.search(raw_msg):
+        classification = "BILLING_REQUIRED"
+    elif (
+        status_code == 404 or provider_status == "NOT_FOUND" or _MODEL_NOT_FOUND_RE.search(raw_msg)
+    ):
+        classification = "MODEL_NOT_FOUND"
+    elif status_code == 429 or provider_status == "RESOURCE_EXHAUSTED":
+        classification = "RESOURCE_EXHAUSTED"
+    elif status_code == 403 or provider_status == "PERMISSION_DENIED":
+        classification = "PERMISSION_DENIED"
+    elif status_code == 401 or provider_status == "UNAUTHENTICATED":
+        classification = "UNAUTHENTICATED"
+    elif status_code == 400 and (
+        provider_status == "INVALID_ARGUMENT" or _INVALID_PARAMS_RE.search(raw_msg)
+    ):
+        classification = "INVALID_REQUEST_PARAMETERS"
+    elif status_code == 400 and provider_status == "FAILED_PRECONDITION":
+        classification = "FAILED_PRECONDITION"
+    else:
+        classification = "UNKNOWN_PROVIDER_ERROR"
+
+    return _ProviderErrorDiagnostics(
+        provider_status=provider_status,
+        provider_reason=provider_reason,
+        error_classification=classification,
+    )
 
 
 class GeminiIntentProvider:
@@ -128,9 +265,14 @@ class GeminiIntentProvider:
                 except genai_errors.APIError as exc:
                     last_error = exc
                     status_code = getattr(exc, "code", None)
+                    diag = _extract_provider_diagnostics(exc, status_code)
                     logger.warning(
                         "gemini_api_error",
                         status_code=status_code,
+                        provider_status=diag.provider_status,
+                        provider_reason=diag.provider_reason,
+                        error_classification=diag.error_classification,
+                        model=self._model,
                         attempt=attempt + 1,
                     )
                     # Do not retry auth, permission, not-found, or invalid-request errors
