@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBps, formatCurrencyCents, formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { dateRangeParams, workspaceApi } from "@/services/workspace";
 
 export function ReportsView() {
@@ -24,16 +25,19 @@ export function ReportsView() {
   const meQuery = useQuery({
     queryKey: ["auth", "me"],
     queryFn: workspaceApi.getMe,
+    staleTime: QUERY_STALE_TIMES.authMe,
   });
 
   const summaryQuery = useQuery({
     queryKey: ["reports", "summary", days],
     queryFn: () => workspaceApi.getReportSummary(days),
+    staleTime: QUERY_STALE_TIMES.reports,
   });
 
   const listQuery = useQuery({
     queryKey: ["reports", "list"],
     queryFn: workspaceApi.listReports,
+    staleTime: QUERY_STALE_TIMES.reports,
   });
 
   const canMutateOrExport =
@@ -52,6 +56,7 @@ export function ReportsView() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reports", "list"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
     },
   });
 

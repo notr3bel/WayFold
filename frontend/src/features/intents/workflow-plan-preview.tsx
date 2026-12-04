@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContextProvenanceStrip } from "@/features/intents/context-provenance-strip";
 import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-panel";
 import { formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
 import type {
@@ -59,7 +60,7 @@ export function WorkflowPlanPreview({
   const demoCapabilitiesQuery = useQuery({
     queryKey: ["demo-fault-capabilities"],
     queryFn: () => intentsApi.getDemoFaultCapabilities(),
-    staleTime: 60_000,
+    staleTime: QUERY_STALE_TIMES.staticCapabilities,
     retry: false,
   });
 
@@ -83,6 +84,7 @@ export function WorkflowPlanPreview({
       setLocalStatus(res.status);
       setExecError(null);
       queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
       onCancelled?.();
     },
   });
@@ -94,6 +96,7 @@ export function WorkflowPlanPreview({
       setApprovalStatus(res.approval_status);
       setExecError(null);
       queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
       queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
     },
     onError: (err: Error) => {
@@ -108,6 +111,7 @@ export function WorkflowPlanPreview({
       setApprovalStatus(res.approval_status);
       setExecError(null);
       queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
       queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
     },
     onError: (err: Error) => {
@@ -194,10 +198,12 @@ export function WorkflowPlanPreview({
       }
       setExecError(null);
       queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
       queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["workflow-execution", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["workflow-workspace", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
     },
     onError: (err: Error) => {
       setProgressText(null);
@@ -212,9 +218,12 @@ export function WorkflowPlanPreview({
       setLocalStatus(res.status);
       setExecError(null);
       queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
       queryClient.invalidateQueries({ queryKey: ["workflow", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["workflow-execution", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["workflow-workspace", plan.workflow_id] });
+      queryClient.invalidateQueries({ queryKey: ["reports"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
     },
     onError: (err: Error) => {
       setExecError(err.message);

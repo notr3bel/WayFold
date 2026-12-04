@@ -26,6 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IntentCommandBar } from "@/features/intents/intent-command-bar";
 import { formatBps, formatCurrencyCents, formatShortDate, formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { workspaceApi } from "@/services/workspace";
 import { useUiStore } from "@/stores/ui-store";
@@ -42,26 +43,31 @@ export function OverviewView() {
   const summaryQuery = useQuery({
     queryKey: ["dashboard", "summary", dateRangeDays],
     queryFn: () => workspaceApi.getDashboardSummary(dateRangeDays),
+    staleTime: QUERY_STALE_TIMES.dashboardSummary,
   });
 
   const trendsQuery = useQuery({
     queryKey: ["dashboard", "trends", dateRangeDays],
     queryFn: () => workspaceApi.getRevenueTrends(dateRangeDays),
+    staleTime: QUERY_STALE_TIMES.dashboardSummary,
   });
 
   const statusQuery = useQuery({
     queryKey: ["dashboard", "status", dateRangeDays],
     queryFn: () => workspaceApi.getStatusDistribution(dateRangeDays),
+    staleTime: QUERY_STALE_TIMES.dashboardSummary,
   });
 
   const alertsQuery = useQuery({
     queryKey: ["dashboard", "alerts", dateRangeDays],
     queryFn: () => workspaceApi.getOperationalAlerts(dateRangeDays),
+    staleTime: QUERY_STALE_TIMES.dashboardAlerts,
   });
 
   const recentQuery = useQuery({
     queryKey: ["dashboard", "recent"],
     queryFn: () => workspaceApi.getRecentTransactions(8),
+    staleTime: QUERY_STALE_TIMES.transactions,
   });
 
   const chartData = (trendsQuery.data ?? []).map((pt) => ({

@@ -18,6 +18,7 @@ import { PerformanceInsightsCard } from "@/features/intents/performance-insights
 import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { useDebounce } from "@/hooks/use-debounce";
 import { formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
 
@@ -53,6 +54,13 @@ export function WorkflowsView() {
         search: debouncedSearch || undefined,
         status: statusFilter || undefined,
       }),
+    staleTime: QUERY_STALE_TIMES.workflows,
+    placeholderData: (prevData, prevQuery) =>
+      sameFilterPlaceholderData(prevData, prevQuery, [
+        "workflows",
+        debouncedSearch,
+        statusFilter,
+      ]),
   });
 
   const detailQuery = useQuery({
@@ -148,8 +156,14 @@ export function WorkflowsView() {
                     {listQuery.data!.items.map((wf) => (
                       <tr
                         key={wf.id}
-                        onClick={() => setSelectedId(wf.id)}
-                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
+                        onClick={() => {
+                          if (!listQuery.isPlaceholderData) setSelectedId(wf.id);
+                        }}
+                        className={
+                          listQuery.isPlaceholderData
+                            ? "cursor-wait opacity-60"
+                            : "cursor-pointer hover:bg-[var(--wf-selected)]/40"
+                        }
                       >
                         <td className="max-w-md truncate px-5 py-3 font-medium text-[var(--wf-text)]">
                           {wf.intent_text}
@@ -198,8 +212,11 @@ export function WorkflowsView() {
                             wf.status === "recovering" ? (
                             <button
                               type="button"
-                              onClick={() => setSelectedId(wf.id)}
-                              className="font-mono text-xs font-medium text-[var(--wf-primary)] hover:underline"
+                              disabled={listQuery.isPlaceholderData}
+                              onClick={() => {
+                                if (!listQuery.isPlaceholderData) setSelectedId(wf.id);
+                              }}
+                              className="font-mono text-xs font-medium text-[var(--wf-primary)] hover:underline disabled:cursor-wait disabled:opacity-50"
                             >
                               Inspect
                             </button>
@@ -217,6 +234,7 @@ export function WorkflowsView() {
                 totalPages={listQuery.data!.pagination.total_pages}
                 totalItems={listQuery.data!.pagination.total_items}
                 onPageChange={setPage}
+                isUpdating={listQuery.isPlaceholderData}
               />
             </>
           )}

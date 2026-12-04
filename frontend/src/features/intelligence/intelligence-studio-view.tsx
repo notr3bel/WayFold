@@ -12,6 +12,7 @@ import { EngineOverviewTab } from "@/features/intelligence/engine-overview-tab";
 import { ExecutionRecoveryTab } from "@/features/intelligence/execution-recovery-tab";
 import { IntentPlaygroundTab } from "@/features/intelligence/intent-playground-tab";
 import { cn } from "@/lib/utils";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { intentsApi } from "@/services/intents";
 
 type StudioTabId = "overview" | "playground" | "capabilities" | "recovery";
@@ -29,7 +30,7 @@ export function IntelligenceStudioView() {
   const studioQuery = useQuery({
     queryKey: ["intelligence", "studio-metadata"],
     queryFn: () => intentsApi.getStudioMetadata(),
-    staleTime: 60_000,
+    staleTime: QUERY_STALE_TIMES.studioMetadata,
   });
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, currentIdx: number) {

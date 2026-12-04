@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
 import { formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
 import type { AuditLogItem } from "@/types/intent";
@@ -36,6 +37,13 @@ export function AuditTrailView() {
         action: debouncedAction || undefined,
         outcome: outcomeFilter || undefined,
       }),
+    staleTime: QUERY_STALE_TIMES.auditLogs,
+    placeholderData: (prevData, prevQuery) =>
+      sameFilterPlaceholderData(prevData, prevQuery, [
+        "audit-logs",
+        debouncedAction,
+        outcomeFilter,
+      ]),
   });
 
   const summary = auditQuery.data?.summary;
@@ -184,8 +192,11 @@ export function AuditTrailView() {
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
-                        onClick={() => setSelectedEvent(item)}
-                        className="font-mono text-[11px] font-medium text-[var(--wf-primary)] hover:underline"
+                        disabled={auditQuery.isPlaceholderData}
+                        onClick={() => {
+                          if (!auditQuery.isPlaceholderData) setSelectedEvent(item);
+                        }}
+                        className="font-mono text-[11px] font-medium text-[var(--wf-primary)] hover:underline disabled:cursor-wait disabled:opacity-50"
                       >
                         Inspect
                       </button>
@@ -201,6 +212,7 @@ export function AuditTrailView() {
             totalPages={Math.max(1, Math.ceil(auditQuery.data.total / auditQuery.data.page_size))}
             totalItems={auditQuery.data.total}
             onPageChange={setPage}
+            isUpdating={auditQuery.isPlaceholderData}
           />
         </Card>
       )}

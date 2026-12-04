@@ -22,11 +22,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ThemeSwitcher } from "@/components/shared/theme-switcher";
 import { WayfoldLogo } from "@/components/shared/wayfold-logo";
 import { Button } from "@/components/ui/button";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { workspaceApi } from "@/services/workspace";
@@ -87,12 +88,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: userContext } = useQuery({
     queryKey: ["auth", "me"],
     queryFn: workspaceApi.getMe,
+    staleTime: QUERY_STALE_TIMES.authMe,
   });
 
   const { data: alerts } = useQuery({
     queryKey: ["dashboard", "alerts", dateRangeDays],
     queryFn: () => workspaceApi.getOperationalAlerts(dateRangeDays),
+    staleTime: QUERY_STALE_TIMES.dashboardAlerts,
   });
+
+  const lastScopeRef = useRef<{ orgId: string; role: string } | null>(null);
+  useEffect(() => {
+    if (!userContext) return;
+    const prev = lastScopeRef.current;
+    if (
+      prev &&
+      (prev.orgId !== userContext.organization.id || prev.role !== userContext.role)
+    ) {
+      void queryClient.cancelQueries();
+      queryClient.removeQueries({
+        predicate: (q) => q.queryKey[0] !== "auth",
+      });
+    }
+    lastScopeRef.current = {
+      orgId: userContext.organization.id,
+      role: userContext.role,
+    };
+  }, [queryClient, userContext]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -108,6 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function handleSignOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
+    void queryClient.cancelQueries();
     queryClient.clear();
     router.push("/login");
     router.refresh();

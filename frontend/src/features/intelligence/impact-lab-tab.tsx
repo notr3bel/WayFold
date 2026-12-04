@@ -17,19 +17,21 @@ import { EmptyState, ErrorState } from "@/components/shared/state-views";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { intentsApi } from "@/services/intents";
 
 export function ImpactLabTab() {
   const evidenceQuery = useQuery({
     queryKey: ["intelligence", "impact-evidence"],
     queryFn: () => intentsApi.getImpactEvidence(),
-    staleTime: 60_000,
+    staleTime: QUERY_STALE_TIMES.impactEvidence,
+    gcTime: QUERY_STALE_TIMES.impactEvidence,
   });
 
   const insightsQuery = useQuery({
     queryKey: ["workflows", "insights", "impact-lab"],
     queryFn: () => intentsApi.getWorkflowInsights(),
-    staleTime: 60_000,
+    staleTime: QUERY_STALE_TIMES.workflows,
   });
 
   if (evidenceQuery.isLoading) {

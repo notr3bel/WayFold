@@ -79,24 +79,37 @@ export function PaginationBar({
   totalPages,
   totalItems,
   onPageChange,
+  isUpdating = false,
 }: {
   page: number;
   totalPages: number;
   totalItems: number;
   onPageChange: (nextPage: number) => void;
+  isUpdating?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--wf-border)] px-5 py-3 text-xs text-[var(--wf-text-muted)]">
-      <span>
-        Page <strong className="text-[var(--wf-text)]">{page}</strong> of{" "}
-        <strong className="text-[var(--wf-text)]">{Math.max(totalPages, 1)}</strong> (
-        {totalItems.toLocaleString()} records)
-      </span>
+      <div className="flex items-center gap-2">
+        <span>
+          Page <strong className="text-[var(--wf-text)]">{page}</strong> of{" "}
+          <strong className="text-[var(--wf-text)]">{Math.max(totalPages, 1)}</strong> (
+          {totalItems.toLocaleString()} records)
+        </span>
+        {isUpdating ? (
+          <span
+            role="status"
+            aria-live="polite"
+            className="rounded-full bg-[var(--wf-selected)] px-2 py-0.5 text-[11px] font-medium text-[var(--wf-primary)]"
+          >
+            Updating…
+          </span>
+        ) : null}
+      </div>
       <div className="flex items-center gap-2">
         <Button
           variant="secondary"
           size="sm"
-          disabled={page <= 1}
+          disabled={isUpdating || page <= 1}
           onClick={() => onPageChange(page - 1)}
           aria-label="Previous page"
         >
@@ -106,7 +119,7 @@ export function PaginationBar({
         <Button
           variant="secondary"
           size="sm"
-          disabled={page >= totalPages}
+          disabled={isUpdating || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
           aria-label="Next page"
         >

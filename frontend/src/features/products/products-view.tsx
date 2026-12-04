@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
 import { formatCurrencyCents } from "@/lib/format";
+import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { workspaceApi } from "@/services/workspace";
 
 const CATEGORIES = [
@@ -42,12 +43,16 @@ export function ProductsView() {
         search: debouncedSearch || undefined,
         category: category || undefined,
       }),
+    staleTime: QUERY_STALE_TIMES.products,
+    placeholderData: (prevData, prevQuery) =>
+      sameFilterPlaceholderData(prevData, prevQuery, ["products", debouncedSearch, category]),
   });
 
   const detailQuery = useQuery({
     queryKey: ["product", selectedId],
     queryFn: () => workspaceApi.getProduct(selectedId!),
     enabled: Boolean(selectedId),
+    staleTime: QUERY_STALE_TIMES.products,
   });
 
   return (
@@ -129,8 +134,14 @@ export function ProductsView() {
                     {listQuery.data!.items.map((p) => (
                       <tr
                         key={p.id}
-                        onClick={() => setSelectedId(p.id)}
-                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
+                        onClick={() => {
+                          if (!listQuery.isPlaceholderData) setSelectedId(p.id);
+                        }}
+                        className={
+                          listQuery.isPlaceholderData
+                            ? "cursor-wait opacity-60"
+                            : "cursor-pointer hover:bg-[var(--wf-selected)]/40"
+                        }
                       >
                         <td className="px-5 py-3 font-mono text-xs font-medium text-[var(--wf-primary)]">
                           {p.sku}
@@ -159,6 +170,7 @@ export function ProductsView() {
                 totalPages={listQuery.data!.pagination.total_pages}
                 totalItems={listQuery.data!.pagination.total_items}
                 onPageChange={setPage}
+                isUpdating={listQuery.isPlaceholderData}
               />
             </>
           )}

@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useUiStore } from "@/stores/ui-store";
@@ -39,15 +39,22 @@ export function Providers({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", handleChange);
   }, [hydratePreferences, syncSystemTheme]);
 
+  const lastUserIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT" || event === "USER_UPDATED") {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      const userChanged =
+        lastUserIdRef.current !== null && nextUserId !== null && lastUserIdRef.current !== nextUserId;
+      if (event === "SIGNED_OUT" || event === "USER_UPDATED" || userChanged) {
+        void queryClient.cancelQueries();
         queryClient.clear();
       }
+      lastUserIdRef.current = nextUserId;
     });
     return () => subscription.unsubscribe();
   }, [queryClient]);

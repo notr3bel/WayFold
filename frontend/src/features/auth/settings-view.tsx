@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DensityMode, MotionPreference, ThemeMode } from "@/lib/preferences";
+import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
@@ -75,11 +76,13 @@ export function SettingsView() {
   const meQuery = useQuery({
     queryKey: ["auth", "me"],
     queryFn: workspaceApi.getMe,
+    staleTime: QUERY_STALE_TIMES.authMe,
   });
 
   const demoCapsQuery = useQuery({
     queryKey: ["demo-fault-capabilities"],
     queryFn: () => intentsApi.getDemoFaultCapabilities(),
+    staleTime: QUERY_STALE_TIMES.staticCapabilities,
     retry: false,
   });
 
@@ -93,6 +96,7 @@ export function SettingsView() {
   async function handleSignOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
+    void queryClient.cancelQueries();
     queryClient.clear();
     router.push("/login");
     router.refresh();

@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
 import { formatCurrencyCents, formatUtcDateTime } from "@/lib/format";
+import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { dateRangeParams, workspaceApi } from "@/services/workspace";
 
 export function TransactionsView() {
@@ -53,12 +54,24 @@ export function TransactionsView() {
         sort_by: sortBy,
         sort_order: sortOrder,
       }),
+    staleTime: QUERY_STALE_TIMES.transactions,
+    placeholderData: (prevData, prevQuery) =>
+      sameFilterPlaceholderData(prevData, prevQuery, [
+        "transactions",
+        debouncedSearch,
+        status,
+        paymentMethod,
+        dateDays,
+        sortBy,
+        sortOrder,
+      ]),
   });
 
   const detailQuery = useQuery({
     queryKey: ["transaction", selectedId],
     queryFn: () => workspaceApi.getTransaction(selectedId!),
     enabled: Boolean(selectedId),
+    staleTime: QUERY_STALE_TIMES.transactions,
   });
 
   function toggleSort(column: "occurred_at" | "amount_cents") {
@@ -202,8 +215,14 @@ export function TransactionsView() {
                     {listQuery.data!.items.map((tx) => (
                       <tr
                         key={tx.id}
-                        onClick={() => setSelectedId(tx.id)}
-                        className="cursor-pointer hover:bg-[var(--wf-selected)]/40"
+                        onClick={() => {
+                          if (!listQuery.isPlaceholderData) setSelectedId(tx.id);
+                        }}
+                        className={
+                          listQuery.isPlaceholderData
+                            ? "cursor-wait opacity-60"
+                            : "cursor-pointer hover:bg-[var(--wf-selected)]/40"
+                        }
                       >
                         <td className="px-5 py-3 font-mono text-xs font-medium text-[var(--wf-primary)]">
                           {tx.reference}
@@ -246,6 +265,7 @@ export function TransactionsView() {
                 totalPages={listQuery.data!.pagination.total_pages}
                 totalItems={listQuery.data!.pagination.total_items}
                 onPageChange={setPage}
+                isUpdating={listQuery.isPlaceholderData}
               />
             </>
           )}
