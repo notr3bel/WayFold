@@ -101,6 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   const lastScopeRef = useRef<{ orgId: string; role: string } | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!userContext) return;
     const prev = lastScopeRef.current;
@@ -120,6 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [queryClient, userContext]);
 
   useEffect(() => {
+    const shellEl = shellRef.current;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMobileNavOpen(false);
@@ -133,7 +135,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    shellEl?.setAttribute("data-shortcuts-ready", "true");
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      shellEl?.removeAttribute("data-shortcuts-ready");
+    };
   }, [pathname, router, setMobileNavOpen]);
 
   async function handleSignOut() {
@@ -230,7 +236,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[var(--wf-bg)] text-[var(--wf-text)]">
+    <div ref={shellRef} className="flex min-h-screen bg-[var(--wf-bg)] text-[var(--wf-text)]">
       {/* Desktop Sidebar */}
       <aside className="hidden w-60 shrink-0 border-r border-[var(--wf-border)] bg-[var(--wf-surface)] lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>

@@ -85,6 +85,7 @@ test.describe("Intent Canvas — Objective-First Authenticated Experience", () =
     page,
     loginAs,
     errorMonitor,
+    isMobile,
   }) => {
     await loginAs("VIEWER");
     await expect(page).toHaveURL(/\/intent$/);
@@ -106,11 +107,25 @@ test.describe("Intent Canvas — Objective-First Authenticated Experience", () =
     await page.getByRole("link", { name: /Open Intent Canvas/i }).click();
     await expect(page).toHaveURL(/\/intent$/);
 
-    // Ctrl+K from /overview routes to /intent and focuses composer without submitting
+    // Hard navigation to /overview followed by Ctrl+K routes to /intent and focuses composer without submitting
     await page.goto("/overview");
+    await expect(page.locator('[data-shortcuts-ready="true"]')).toBeAttached();
     await page.keyboard.press("Control+k");
     await expect(page).toHaveURL(/\/intent\?focus=1$/);
     await expect(page.getByLabel("Intent command bar")).toBeFocused();
+    await expect(page.getByLabel("Intent command bar")).toHaveValue("");
+
+    // Client-side navigation to /overview followed by Cmd+K (Meta+k) routes to /intent and focuses composer
+    if (isMobile) {
+      await page.getByRole("button", { name: /Open navigation menu/i }).click();
+    }
+    await page.getByRole("link", { name: /^Overview$/i }).click();
+    await expect(page).toHaveURL(/\/overview$/);
+    await expect(page.locator('[data-shortcuts-ready="true"]')).toBeAttached();
+    await page.keyboard.press("Meta+k");
+    await expect(page).toHaveURL(/\/intent\?focus=1$/);
+    await expect(page.getByLabel("Intent command bar")).toBeFocused();
+    await expect(page.getByLabel("Intent command bar")).toHaveValue("");
 
     await errorMonitor.assertClean(page);
   });
@@ -137,6 +152,13 @@ test.describe("Intent Canvas — Objective-First Authenticated Experience", () =
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("link", { name: /^Overview$/i }).click();
+    await expect(page).toHaveURL(/\/overview$/);
+    await expect(page.locator('[data-shortcuts-ready="true"]')).toBeAttached();
+    await page.keyboard.press("Control+k");
+    await expect(page).toHaveURL(/\/intent\?focus=1$/);
+    await expect(page.getByLabel("Intent command bar")).toBeFocused();
+
     const lightAxe = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa"])
       .analyze();
