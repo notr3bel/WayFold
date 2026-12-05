@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatCurrencyCents, formatUtcDateTime } from "@/lib/format";
+import { formatCurrencyCents, formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { dateRangeParams, workspaceApi } from "@/services/workspace";
 
@@ -253,7 +253,7 @@ export function TransactionsView() {
                           {formatCurrencyCents(tx.amount_cents, tx.currency)}
                         </td>
                         <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text-muted)]">
-                          {formatUtcDateTime(tx.occurred_at)}
+                          {formatIstDateTime(tx.occurred_at)}
                         </td>
                       </tr>
                     ))}
@@ -359,7 +359,7 @@ export function TransactionsView() {
                       </span>
                       <span className="font-mono text-[11px] text-[var(--wf-text-muted)]">
                         {ev.latency_ms !== null ? `${ev.latency_ms}ms • ` : ""}
-                        {formatUtcDateTime(ev.occurred_at)}
+                        {formatIstDateTime(ev.occurred_at)}
                       </span>
                     </div>
                     <p className="mt-1 text-[var(--wf-text)]">{ev.message}</p>

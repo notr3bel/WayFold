@@ -26,7 +26,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrencyCents, formatUtcDateTime } from "@/lib/format";
+import { formatCurrencyCents, formatIstDateTime } from "@/lib/format";
 import { API_BASE, getAccessToken } from "@/services/api-client";
 import type { WorkspaceSectionSpec } from "@/types/intent";
 
@@ -194,7 +194,7 @@ function EvidencePanelCard({ section, artifact }: WorkspaceSectionRenderProps) {
                   {String(ev.transaction_reference)} • {String(ev.payment_gateway)}
                 </span>
                 <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
-                  {formatUtcDateTime(String(ev.occurred_at ?? ""))}
+                  {formatIstDateTime(String(ev.occurred_at ?? ""))}
                 </span>
               </div>
               <p className="mt-0.5 text-[var(--wf-text-muted)]">
@@ -390,7 +390,7 @@ function TransactionsTableCard({ section, artifact }: WorkspaceSectionRenderProp
                   <td className="py-2 pr-3 text-[var(--wf-text-muted)]">{String(r.payment_gateway)}</td>
                   <td className="py-2 pr-3 font-mono uppercase">{String(r.status)}</td>
                   <td className="py-2 pr-3 font-mono text-[var(--wf-text-muted)]">
-                    {formatUtcDateTime(String(r.occurred_at ?? ""))}
+                    {formatIstDateTime(String(r.occurred_at ?? ""))}
                   </td>
                   <td className="py-2 text-right font-mono font-medium text-[var(--wf-text)]">
                     {formatCurrencyCents(Number(r.amount_cents ?? 0))}

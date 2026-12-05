@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContextProvenanceStrip } from "@/features/intents/context-provenance-strip";
 import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-panel";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
@@ -295,7 +295,7 @@ export function WorkflowPlanPreview({
             </span>
           </div>
           <p className="mt-1 font-mono text-[11px] text-[var(--wf-text-muted)]">
-            Plan {plan.workflow_id} • v{plan.plan_version} • {formatUtcDateTime(plan.created_at)}
+            Plan {plan.workflow_id} • v{plan.plan_version} • {formatIstDateTime(plan.created_at)}
           </p>
           <div className="mt-2">
             <ContextProvenanceStrip

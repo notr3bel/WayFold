@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatCurrencyCents, formatUtcDateTime } from "@/lib/format";
+import { formatCurrencyCents, formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { workspaceApi } from "@/services/workspace";
 
@@ -199,7 +199,7 @@ export function CustomersView() {
                       <div>
                         <p className="font-mono font-medium text-[var(--wf-primary)]">{tx.reference}</p>
                         <p className="text-[11px] text-[var(--wf-text-muted)]">
-                          {tx.payment_gateway} • {formatUtcDateTime(tx.occurred_at)}
+                          {tx.payment_gateway} • {formatIstDateTime(tx.occurred_at)}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">

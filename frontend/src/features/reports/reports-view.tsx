@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatBps, formatCurrencyCents, formatUtcDateTime } from "@/lib/format";
+import { formatBps, formatCurrencyCents, formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { dateRangeParams, workspaceApi } from "@/services/workspace";
 
@@ -302,7 +302,7 @@ export function ReportsView() {
                 <div>
                   <p className="font-medium text-[var(--wf-text)]">{rep.title}</p>
                   <p className="font-mono text-xs text-[var(--wf-text-muted)]">
-                    {rep.report_type} • Created {formatUtcDateTime(rep.created_at)}
+                    {rep.report_type} • Created {formatIstDateTime(rep.created_at)}
                   </p>
                 </div>
                 <span className="font-mono text-xs font-semibold text-[var(--wf-primary)]">

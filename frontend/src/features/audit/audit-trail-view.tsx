@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
@@ -137,7 +137,7 @@ export function AuditTrailView() {
             <table className="wf-table w-full text-left text-xs">
               <thead className="border-b border-[var(--wf-border)] bg-[var(--wf-bg)]/80 text-[11px] font-semibold uppercase tracking-wide text-[var(--wf-text-muted)]">
                 <tr>
-                  <th className="px-4 py-3">Timestamp (UTC)</th>
+                  <th className="px-4 py-3">Timestamp (IST)</th>
                   <th className="px-4 py-3">Action</th>
                   <th className="px-4 py-3">Outcome</th>
                   <th className="px-4 py-3">Actor</th>
@@ -149,7 +149,7 @@ export function AuditTrailView() {
                 {auditQuery.data.items.map((item) => (
                   <tr key={item.id} className="hover:bg-[var(--wf-hover)]/40">
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--wf-text-muted)]">
-                      {formatUtcDateTime(item.created_at)}
+                      {formatIstDateTime(item.created_at)}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs font-medium text-[var(--wf-text)]">
                       {item.action}
@@ -232,7 +232,7 @@ export function AuditTrailView() {
               <div>
                 <p className="text-[10px] uppercase text-[var(--wf-text-muted)]">Timestamp</p>
                 <p className="font-mono text-[11px]">
-                  {formatUtcDateTime(selectedEvent.created_at)}
+                  {formatIstDateTime(selectedEvent.created_at)}
                 </p>
               </div>
               <div>

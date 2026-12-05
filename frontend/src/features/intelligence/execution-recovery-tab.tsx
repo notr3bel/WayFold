@@ -8,7 +8,7 @@ import { EmptyState, ErrorState } from "@/components/shared/state-views";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatIstDateTime } from "@/lib/format";
 import { intentsApi } from "@/services/intents";
 
 const RELIABILITY_MECHANISMS = [
@@ -164,7 +164,7 @@ export function ExecutionRecoveryTab() {
                         {wf.risk_level}
                       </span>
                       <span className="font-mono text-[11px] text-[var(--wf-text-muted)]">
-                        {formatUtcDateTime(wf.created_at)}
+                        {formatIstDateTime(wf.created_at)}
                       </span>
                     </div>
                     <p className="truncate text-xs font-medium text-[var(--wf-text)]">

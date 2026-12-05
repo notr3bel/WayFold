@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { PerformanceInsightsCard } from "@/features/intents/performance-insights-card";
 import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES, sameFilterPlaceholderData } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
@@ -193,7 +193,7 @@ export function WorkflowsView() {
                           {wf.planning_latency_ms !== null ? `${wf.planning_latency_ms}ms` : "—"}
                         </td>
                         <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text-muted)]">
-                          {formatUtcDateTime(wf.created_at)}
+                          {formatIstDateTime(wf.created_at)}
                         </td>
                         <td
                           className="px-5 py-3 text-right"

@@ -22,7 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IntentCommandBar } from "@/features/intents/intent-command-bar";
 import type { WorkflowPreviewState } from "@/features/intents/workflow-plan-preview";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { intentsApi } from "@/services/intents";
@@ -513,7 +513,7 @@ export function IntentCanvasView() {
                         <StatusBadge status={wf.status} />
                         <span className="inline-flex items-center gap-1 font-mono text-[11px]">
                           <Clock className="h-3 w-3" aria-hidden="true" />
-                          {formatUtcDateTime(wf.updated_at || wf.created_at)}
+                          {formatIstDateTime(wf.updated_at || wf.created_at)}
                         </span>
                       </div>
                     </div>

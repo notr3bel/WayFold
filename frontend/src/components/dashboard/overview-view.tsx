@@ -26,7 +26,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatBps, formatCurrencyCents, formatShortDate, formatUtcDateTime } from "@/lib/format";
+import { formatBps, formatCurrencyCents, formatIstDateTime, formatShortDate } from "@/lib/format";
 import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
 import { workspaceApi } from "@/services/workspace";
@@ -382,7 +382,7 @@ export function OverviewView() {
                       {formatCurrencyCents(tx.amount_cents, tx.currency)}
                     </td>
                     <td className="px-5 py-3 text-right font-mono text-xs text-[var(--wf-text-muted)]">
-                      {formatUtcDateTime(tx.occurred_at)}
+                      {formatIstDateTime(tx.occurred_at)}
                     </td>
                   </tr>
                 ))}

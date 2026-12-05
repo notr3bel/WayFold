@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { WorkflowGraph } from "@/features/intents/workflow-graph";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatUtcDateTime } from "@/lib/format";
+import { formatIstDateTime } from "@/lib/format";
 import { intentsApi } from "@/services/intents";
 import type { WorkflowExecutionResponse, WorkflowPlanDetail } from "@/types/intent";
 
@@ -142,7 +142,7 @@ export function ExecutionInspector({
                   >
                     <span className="font-mono text-[11px] text-[var(--wf-text)]">{ev.action}</span>
                     <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
-                      {ev.outcome.toUpperCase()} • {formatUtcDateTime(ev.created_at)}
+                      {ev.outcome.toUpperCase()} • {formatIstDateTime(ev.created_at)}
                     </span>
                   </li>
                 ))}
