@@ -17,7 +17,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { WorkflowPlanPreview } from "@/features/intents/workflow-plan-preview";
+import {
+  WorkflowPlanPreview,
+  type WorkflowPreviewState,
+} from "@/features/intents/workflow-plan-preview";
 import { intentsApi } from "@/services/intents";
 import type { ContextualActionSpec, IntentPlanResponse } from "@/types/intent";
 
@@ -40,11 +43,22 @@ export interface CommandBarSourceContext {
 
 export function IntentCommandBar({
   sourceContext,
+  variant = "compact",
+  hideExamples = false,
+  externalObjective,
+  onPlanOutcome,
+  onWorkflowStateChange,
 }: {
   sourceContext?: CommandBarSourceContext;
+  variant?: "compact" | "canvas";
+  hideExamples?: boolean;
+  externalObjective?: { text: string; nonce: number } | null;
+  onPlanOutcome?: (outcome: IntentPlanResponse | null) => void;
+  onWorkflowStateChange?: (state: WorkflowPreviewState) => void;
 } = {}) {
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const [objective, setObjective] = useState("");
@@ -53,14 +67,43 @@ export function IntentCommandBar({
   const [result, setResult] = useState<IntentPlanResponse | null>(null);
   const [showExamples, setShowExamples] = useState(!sourceContext);
   const [contextCleared, setContextCleared] = useState(false);
+  const [prevExternalNonce, setPrevExternalNonce] = useState<number | null>(null);
 
   const activeContext = contextCleared ? undefined : sourceContext;
+  const isCanvas = variant === "canvas";
+
+  if (externalObjective && externalObjective.nonce !== prevExternalNonce) {
+    setPrevExternalNonce(externalObjective.nonce);
+    setObjective(externalObjective.text.slice(0, MAX_OBJECTIVE_LENGTH));
+    setErrorMsg(null);
+  }
+
+  function focusComposer() {
+    if (isCanvas) {
+      textareaRef.current?.focus();
+    } else {
+      inputRef.current?.focus();
+    }
+  }
+
+  useEffect(() => {
+    if (!externalObjective) return;
+    if (isCanvas) {
+      textareaRef.current?.focus();
+    } else {
+      inputRef.current?.focus();
+    }
+  }, [externalObjective, isCanvas]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        inputRef.current?.focus();
+        if (isCanvas) {
+          textareaRef.current?.focus();
+        } else {
+          inputRef.current?.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -68,9 +111,10 @@ export function IntentCommandBar({
       window.removeEventListener("keydown", onKeyDown);
       abortRef.current?.abort();
     };
-  }, []);
+  }, [isCanvas]);
 
   async function submitPlan(text: string) {
+    if (isPlanning) return;
     const cleaned = text.trim();
     if (cleaned.length < 3) {
       setErrorMsg("Enter an objective of at least 3 characters.");
@@ -91,6 +135,7 @@ export function IntentCommandBar({
       );
       if (controller.signal.aborted) return;
       setResult(response);
+      onPlanOutcome?.(response);
       if (response.outcome === "planned") {
         setShowExamples(false);
         queryClient.invalidateQueries({ queryKey: ["workflows"] });
@@ -106,6 +151,7 @@ export function IntentCommandBar({
   }
 
   async function handleClarify(token: string, value: string) {
+    if (isPlanning) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -116,6 +162,7 @@ export function IntentCommandBar({
       const response = await intentsApi.clarify(token, value, controller.signal);
       if (controller.signal.aborted) return;
       setResult(response);
+      onPlanOutcome?.(response);
       if (response.outcome === "planned") {
         setShowExamples(false);
         queryClient.invalidateQueries({ queryKey: ["workflows"] });
@@ -135,8 +182,9 @@ export function IntentCommandBar({
     setObjective("");
     setErrorMsg(null);
     setResult(null);
+    onPlanOutcome?.(null);
     setIsPlanning(false);
-    inputRef.current?.focus();
+    focusComposer();
   }
 
   return (
@@ -180,60 +228,133 @@ export function IntentCommandBar({
               e.preventDefault();
               void submitPlan(objective);
             }}
-            className="flex flex-col gap-3 sm:flex-row sm:items-center"
+            className={
+              isCanvas ? "space-y-3" : "flex flex-col gap-3 sm:flex-row sm:items-center"
+            }
           >
-            <div className="relative flex-1">
-              <Command
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-primary)]"
-                aria-hidden="true"
-              />
-              <Input
-                ref={inputRef}
-                value={objective}
-                maxLength={MAX_OBJECTIVE_LENGTH}
-                onChange={(e) => {
-                  setObjective(e.target.value);
-                  if (errorMsg) setErrorMsg(null);
-                }}
-                aria-label="Intent command bar"
-                placeholder={
-                  activeContext
-                    ? "What would you like to do next? (Ctrl+K)"
-                    : "What would you like to accomplish? (Ctrl+K)"
-                }
-                className="h-10 pl-9 pr-20"
-              />
-              <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
-                {objective ? (
-                  <button
-                    type="button"
-                    onClick={handleClear}
-                    aria-label="Clear objective"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-text)]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-                <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
-                  {objective.length}/{MAX_OBJECTIVE_LENGTH}
-                </span>
-              </div>
-            </div>
-            <Button
-              type="submit"
-              variant="primary"
-              className="h-10 shrink-0"
-              disabled={isPlanning || objective.trim().length < 3}
-            >
-              {isPlanning ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Planning...
-                </>
-              ) : (
-                "Plan Workflow"
-              )}
-            </Button>
+            {isCanvas ? (
+              <>
+                <div className="relative">
+                  <textarea
+                    ref={textareaRef}
+                    rows={3}
+                    value={objective}
+                    maxLength={MAX_OBJECTIVE_LENGTH}
+                    onChange={(e) => {
+                      setObjective(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        if (!isPlanning && objective.trim().length >= 3) {
+                          void submitPlan(objective);
+                        }
+                      }
+                    }}
+                    aria-label="Intent command bar"
+                    placeholder={
+                      activeContext
+                        ? "Describe the next objective in this context..."
+                        : "Describe what you want to accomplish..."
+                    }
+                    className="w-full resize-y rounded-[8px] border border-[var(--wf-input-border)] bg-[var(--wf-input-bg)] px-3.5 py-3 pr-20 text-sm text-[var(--wf-text)] placeholder:text-[var(--wf-text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wf-focus-ring)]"
+                  />
+                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                    {objective ? (
+                      <button
+                        type="button"
+                        onClick={handleClear}
+                        aria-label="Clear objective"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-text)]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-[var(--wf-text-muted)]">
+                    Review the execution plan before any application action runs.
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[11px] text-[var(--wf-text-muted)]">
+                      {objective.length}/{MAX_OBJECTIVE_LENGTH} · Ctrl+K
+                    </span>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="h-10 shrink-0"
+                      disabled={isPlanning || objective.trim().length < 3}
+                    >
+                      {isPlanning ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Planning...
+                        </>
+                      ) : (
+                        "Plan Workflow"
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="relative flex-1">
+                  <Command
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--wf-primary)]"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    ref={inputRef}
+                    value={objective}
+                    maxLength={MAX_OBJECTIVE_LENGTH}
+                    onChange={(e) => {
+                      setObjective(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    aria-label="Intent command bar"
+                    placeholder={
+                      activeContext
+                        ? "What would you like to do next? (Ctrl+K)"
+                        : "What would you like to accomplish? (Ctrl+K)"
+                    }
+                    className="h-10 pl-9 pr-20"
+                  />
+                  <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
+                    {objective ? (
+                      <button
+                        type="button"
+                        onClick={handleClear}
+                        aria-label="Clear objective"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--wf-text-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-text)]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    <span className="font-mono text-[10px] text-[var(--wf-text-muted)]">
+                      {objective.length}/{MAX_OBJECTIVE_LENGTH}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="h-10 shrink-0"
+                  disabled={isPlanning || objective.trim().length < 3}
+                >
+                  {isPlanning ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Planning...
+                    </>
+                  ) : (
+                    "Plan Workflow"
+                  )}
+                </Button>
+              </>
+            )}
           </form>
 
           {/* Contextual Follow-Up Suggestions (when continuing from a workspace) */}
@@ -265,7 +386,7 @@ export function IntentCommandBar({
           ) : null}
 
           {/* Example Objectives */}
-          {!activeContext ? (
+          {!activeContext && !hideExamples ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -390,12 +511,22 @@ export function IntentCommandBar({
               </div>
             </CardContent>
           </Card>
-          {result.plan ? <WorkflowPlanPreview key={result.plan.workflow_id} plan={result.plan} /> : null}
+          {result.plan ? (
+            <WorkflowPlanPreview
+              key={result.plan.workflow_id}
+              plan={result.plan}
+              onStateChange={onWorkflowStateChange}
+            />
+          ) : null}
         </div>
       ) : null}
 
       {result?.outcome === "planned" && result.plan ? (
-        <WorkflowPlanPreview key={result.plan.workflow_id} plan={result.plan} />
+        <WorkflowPlanPreview
+          key={result.plan.workflow_id}
+          plan={result.plan}
+          onStateChange={onWorkflowStateChange}
+        />
       ) : null}
     </div>
   );

@@ -44,7 +44,7 @@ export function PublicNav() {
         <div className="flex items-center gap-2.5">
           <ThemeSwitcher />
 
-          <Link href="/overview" className="hidden sm:inline-flex">
+          <Link href="/intent" className="hidden sm:inline-flex">
             <Button size="sm" className="gap-1.5">
               <span>Launch Workspace</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -86,7 +86,7 @@ export function PublicNav() {
             ))}
             <div className="mt-2 border-t border-[var(--wf-border)] pt-3">
               <Link
-                href="/overview"
+                href="/intent"
                 onClick={() => setMobileOpen(false)}
                 className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--wf-primary)] px-4 py-2.5 text-sm font-medium text-[var(--wf-text-inverse)] transition-colors hover:bg-[var(--wf-primary-hover)]"
               >

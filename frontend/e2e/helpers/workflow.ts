@@ -14,7 +14,7 @@ export async function loginAsRole(page: Page, role: TestRole): Promise<void> {
   await page.getByLabel(/password/i).fill(creds.password);
   await page.getByRole("button", { name: /sign in/i }).click();
 
-  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page).toHaveURL(/\/intent$/);
   await expect(page.getByLabel("Intent command bar")).toBeVisible();
 }
 

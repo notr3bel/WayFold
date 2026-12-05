@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,12 +30,21 @@ import type {
 } from "@/types/intent";
 import { WorkflowGraph } from "@/features/intents/workflow-graph";
 
+export interface WorkflowPreviewState {
+  status: string;
+  verificationStatus?: string | null;
+  requiresApproval?: boolean;
+  approvalStatus?: string;
+}
+
 export function WorkflowPlanPreview({
   plan,
   onCancelled,
+  onStateChange,
 }: {
   plan: WorkflowPlanDetail;
   onCancelled?: () => void;
+  onStateChange?: (state: WorkflowPreviewState) => void;
 }) {
   const queryClient = useQueryClient();
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(
@@ -77,6 +86,21 @@ export function WorkflowPlanPreview({
   });
 
   const activeExecution = executionResult ?? persistedExecutionQuery.data ?? null;
+
+  useEffect(() => {
+    onStateChange?.({
+      status: localStatus,
+      verificationStatus: activeExecution?.verification_status ?? null,
+      requiresApproval: plan.requires_approval,
+      approvalStatus,
+    });
+  }, [
+    localStatus,
+    approvalStatus,
+    activeExecution?.verification_status,
+    plan.requires_approval,
+    onStateChange,
+  ]);
 
   const cancelMutation = useMutation({
     mutationFn: () => intentsApi.cancelWorkflow(plan.workflow_id),

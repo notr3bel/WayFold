@@ -68,7 +68,7 @@ export function LandingPage() {
 
               <div className="mt-6 flex flex-wrap items-center gap-3.5">
                 <Link
-                  href="/overview"
+                  href="/intent"
                   className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--wf-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--wf-text-inverse)] transition-colors hover:bg-[var(--wf-primary-hover)]"
                 >
                   <span>Experience Wayfold</span>
@@ -645,7 +645,7 @@ export function LandingPage() {
 
                 <div className="mt-7 flex flex-wrap items-center gap-3.5">
                   <Link
-                    href="/overview"
+                    href="/intent"
                     className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--wf-primary)] px-5 py-3 text-sm font-semibold text-[var(--wf-text-inverse)] transition-colors hover:bg-[var(--wf-primary-hover)]"
                   >
                     <span>Launch Workspace</span>
@@ -684,7 +684,7 @@ export function LandingPage() {
           <div className="flex flex-col gap-3 lg:items-end">
             <div className="flex flex-wrap items-center gap-5 text-sm font-medium">
               <Link
-                href="/overview"
+                href="/intent"
                 className="text-[var(--wf-primary)] hover:underline"
               >
                 Workspace Entry

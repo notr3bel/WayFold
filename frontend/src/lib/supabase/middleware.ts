@@ -60,7 +60,7 @@ export async function updateSession(request: NextRequest) {
 
   if (user && pathname === "/login") {
     const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/overview";
+    homeUrl.pathname = "/intent";
     return NextResponse.redirect(homeUrl);
   }
 

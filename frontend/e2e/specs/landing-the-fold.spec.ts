@@ -46,17 +46,17 @@ test.describe("The Fold — Public Landing Experience", () => {
     await errorMonitor.assertClean(page);
   });
 
-  test("routes unauthenticated Launch Workspace visitors to /login?redirectTo=%2Foverview", async ({
+  test("routes unauthenticated Launch Workspace visitors to /login?redirectTo=%2Fintent", async ({
     page,
     errorMonitor,
   }) => {
     await page.goto("/");
     await page.getByRole("link", { name: /Launch Workspace/i }).first().click();
-    await expect(page).toHaveURL(/\/login\?redirectTo=%2Foverview/);
+    await expect(page).toHaveURL(/\/login\?redirectTo=%2Fintent/);
     await errorMonitor.assertClean(page);
   });
 
-  test("allows authenticated users to enter /overview from the landing page", async ({
+  test("allows authenticated users to enter /intent from the landing page", async ({
     page,
     loginAs,
     errorMonitor,
@@ -68,7 +68,7 @@ test.describe("The Fold — Public Landing Experience", () => {
     ).toBeVisible();
 
     await page.getByRole("link", { name: /Experience Wayfold/i }).click();
-    await expect(page).toHaveURL(/\/overview$/);
+    await expect(page).toHaveURL(/\/intent$/);
     await expect(page.getByLabel("Intent command bar")).toBeVisible();
     await errorMonitor.assertClean(page);
   });

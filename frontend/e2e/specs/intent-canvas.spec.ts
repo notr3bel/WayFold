@@ -1,0 +1,147 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "../fixtures/wayfold";
+import { executeAndOpenWorkspace, planObjective } from "../helpers/workflow";
+
+test.describe("Intent Canvas — Objective-First Authenticated Experience", () => {
+  test("lands on /intent, skips unrelated dashboard APIs, and populates starters without auto-executing @smoke", async ({
+    page,
+    loginAs,
+    errorMonitor,
+  }) => {
+    const apiPaths: string[] = [];
+    page.on("request", (req) => {
+      const url = req.url();
+      if (url.includes("/api/v1/")) {
+        apiPaths.push(new URL(url).pathname);
+      }
+    });
+
+    await loginAs("ADMIN");
+    await expect(page).toHaveURL(/\/intent$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "What will you accomplish?" })
+    ).toBeVisible();
+    await expect(page.getByText("YOUR OBJECTIVE. YOUR EXECUTION PATH.")).toBeVisible();
+
+    // Must not fetch dashboard KPIs, revenue trends, transactions, products, or customers
+    for (const forbidden of [
+      "/api/v1/dashboard/summary",
+      "/api/v1/dashboard/revenue-trends",
+      "/api/v1/dashboard/status-distribution",
+      "/api/v1/transactions",
+      "/api/v1/products",
+      "/api/v1/customers",
+    ]) {
+      expect(apiPaths).not.toContain(forbidden);
+    }
+
+    // Selecting a starter populates composer and focuses it without auto-planning
+    const starterBtn = page.getByRole("button", {
+      name: /Investigate operational failures/i,
+    });
+    await expect(starterBtn).toBeEnabled();
+    await starterBtn.click();
+
+    const composer = page.getByLabel("Intent command bar");
+    await expect(composer).toHaveValue(
+      "Investigate failed transactions over the last seven days and identify affected customers."
+    );
+    await expect(composer).toBeFocused();
+    expect(apiPaths).not.toContain("/api/v1/intents/plan");
+
+    await errorMonitor.assertClean(page);
+  });
+
+  test("supports planning, execution, clarification, and approval-controlled reports on /intent", async ({
+    page,
+    loginAs,
+    errorMonitor,
+  }) => {
+    await loginAs("ADMIN");
+
+    // 1. Clarification flow -> Plan -> Execute -> Open Adaptive Workspace
+    await planObjective(page, "compare products");
+    await expect(page.getByText(/Clarification Required/i)).toBeVisible();
+    await page.getByRole("button", { name: /revenue \(usd\)/i }).click();
+    await executeAndOpenWorkspace(page);
+    await expect(page.getByText("Top Ranked Products")).toBeVisible();
+
+    // 2. Return to /intent and plan approval-controlled report
+    await page.goto("/intent");
+    await planObjective(page, "Generate a revenue report for the previous calendar month.");
+    await expect(page.getByRole("button", { name: /Approve Plan/i })).toBeVisible();
+
+    // 3. Recent workflows section renders persisted runs & View All Workflows link
+    await expect(page.getByRole("heading", { name: "Continue Your Work" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /View All Workflows/i })).toHaveAttribute(
+      "href",
+      "/workflows"
+    );
+
+    await errorMonitor.assertClean(page);
+  });
+
+  test("enforces VIEWER restrictions on objective starters and preserves /overview @smoke", async ({
+    page,
+    loginAs,
+    errorMonitor,
+  }) => {
+    await loginAs("VIEWER");
+    await expect(page).toHaveURL(/\/intent$/);
+
+    // VIEWER cannot execute approval-controlled revenue report starter
+    const reportStarter = page.getByRole("button", {
+      name: /Prepare an operational report/i,
+    });
+    await expect(reportStarter).toBeDisabled();
+    await expect(reportStarter).toContainText(/Restricted \(VIEWER\)/i);
+
+    // /overview remains fully functional
+    await page.goto("/overview");
+    await expect(page.getByRole("heading", { name: "Operations Overview" })).toBeVisible();
+    await expect(page.getByText("Total Revenue")).toBeVisible();
+
+    await errorMonitor.assertClean(page);
+  });
+
+  test("passes light/dark themes, axe-core, and responsive viewports without overflow", async ({
+    page,
+    loginAs,
+    errorMonitor,
+  }) => {
+    await loginAs("ADMIN");
+
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 1280, height: 800 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(overflow, `Overflow on /intent at ${vp.width}x${vp.height}`).toBe(false);
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const lightAxe = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa"])
+      .analyze();
+    expect(lightAxe.violations).toEqual([]);
+
+    // Switch to Dark mode
+    await page.locator('button[aria-label^="Appearance theme"]').click();
+    await page.getByRole("menuitemradio", { name: "Dark" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.waitForTimeout(300);
+
+    const darkAxe = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa"])
+      .analyze();
+    expect(darkAxe.violations).toEqual([]);
+
+    await errorMonitor.assertClean(page);
+  });
+});

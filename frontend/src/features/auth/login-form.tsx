@@ -61,13 +61,13 @@ export function LoginForm() {
       return;
     }
 
-    const redirectTo = searchParams.get("redirectTo") || "/overview";
+    const redirectTo = searchParams.get("redirectTo") || "/intent";
     const safeRedirect =
       redirectTo.startsWith("/") &&
       !redirectTo.startsWith("//") &&
       !redirectTo.includes("\\")
         ? redirectTo
-        : "/overview";
+        : "/intent";
     router.push(safeRedirect);
     router.refresh();
   }
