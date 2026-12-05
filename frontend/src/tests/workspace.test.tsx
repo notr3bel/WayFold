@@ -222,6 +222,12 @@ describe("OverviewView", () => {
     await waitFor(() => {
       expect(summarySpy).toHaveBeenCalledWith(7);
     });
+
+    expect(screen.queryByLabelText("Intent command bar")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open intent canvas/i })).toHaveAttribute(
+      "href",
+      "/intent"
+    );
   });
 });
 

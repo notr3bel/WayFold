@@ -125,10 +125,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         setMobileNavOpen(false);
         setNotifOpen(false);
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (pathname !== "/intent" && !pathname.startsWith("/workflows/")) {
+          e.preventDefault();
+          router.push("/intent?focus=1");
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setMobileNavOpen]);
+  }, [pathname, router, setMobileNavOpen]);
 
   async function handleSignOut() {
     const supabase = createClient();

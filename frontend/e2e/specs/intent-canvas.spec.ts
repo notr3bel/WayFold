@@ -96,10 +96,21 @@ test.describe("Intent Canvas — Objective-First Authenticated Experience", () =
     await expect(reportStarter).toBeDisabled();
     await expect(reportStarter).toContainText(/Restricted \(VIEWER\)/i);
 
-    // /overview remains fully functional
+    // /overview remains fully functional without an embedded intent composer
     await page.goto("/overview");
     await expect(page.getByRole("heading", { name: "Operations Overview" })).toBeVisible();
     await expect(page.getByText("Total Revenue")).toBeVisible();
+    await expect(page.getByLabel("Intent command bar")).toHaveCount(0);
+
+    // Open Intent Canvas navigation action routes to /intent
+    await page.getByRole("link", { name: /Open Intent Canvas/i }).click();
+    await expect(page).toHaveURL(/\/intent$/);
+
+    // Ctrl+K from /overview routes to /intent and focuses composer without submitting
+    await page.goto("/overview");
+    await page.keyboard.press("Control+k");
+    await expect(page).toHaveURL(/\/intent\?focus=1$/);
+    await expect(page.getByLabel("Intent command bar")).toBeFocused();
 
     await errorMonitor.assertClean(page);
   });

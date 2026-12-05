@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
+  Command,
   DollarSign,
   Layers,
   TrendingUp,
@@ -22,9 +23,9 @@ import {
 
 import { ErrorState, TableSkeleton } from "@/components/shared/state-views";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { IntentCommandBar } from "@/features/intents/intent-command-bar";
 import { formatBps, formatCurrencyCents, formatShortDate, formatUtcDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
@@ -91,32 +92,38 @@ export function OverviewView() {
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Date range filter"
-          className="inline-flex rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] p-1"
-        >
-          {DATE_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setDateRangeDays(opt.value)}
-              aria-pressed={dateRangeDays === opt.value}
-              className={cn(
-                "rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
-                dateRangeDays === opt.value
-                  ? "bg-[var(--wf-primary)] text-[var(--wf-text-inverse)]"
-                  : "text-[var(--wf-text-muted)] hover:text-[var(--wf-text)]"
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Date range filter"
+            className="inline-flex rounded-[8px] border border-[var(--wf-border)] bg-[var(--wf-surface)] p-1"
+          >
+            {DATE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setDateRangeDays(opt.value)}
+                aria-pressed={dateRangeDays === opt.value}
+                className={cn(
+                  "rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
+                  dateRangeDays === opt.value
+                    ? "bg-[var(--wf-primary)] text-[var(--wf-text-inverse)]"
+                    : "text-[var(--wf-text-muted)] hover:text-[var(--wf-text)]"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <Link href="/intent">
+            <Button variant="primary" size="sm" className="h-9 gap-1.5">
+              <Command className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Open Intent Canvas</span>
+            </Button>
+          </Link>
         </div>
       </div>
-
-      {/* Integrated Intent Command Bar */}
-      <IntentCommandBar />
 
       {/* KPI Cards */}
       {summaryQuery.isError ? (

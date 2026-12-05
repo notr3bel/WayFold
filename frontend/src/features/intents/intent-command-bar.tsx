@@ -96,6 +96,13 @@ export function IntentCommandBar({
   }, [externalObjective, isCanvas]);
 
   useEffect(() => {
+    if (
+      isCanvas &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("focus") === "1"
+    ) {
+      textareaRef.current?.focus();
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
