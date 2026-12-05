@@ -168,7 +168,7 @@ In **Authentication → Providers → Email**:
 
 Execute manually after deployment using pre-provisioned accounts (`ENABLE_DEMO_FAILURE_INJECTION` remains `false`; run controlled fault-injection demos locally):
 
-1. Open `https://<your-app>.vercel.app` unauthenticated → redirects to `/login`.
+1. Open `https://<your-app>.vercel.app` unauthenticated → renders **The Fold** public landing page; clicking **Launch Workspace** (`/overview`) redirects to `/login`.
 2. Sign in as `ADMIN` via Supabase Auth → Overview dashboard loads metrics and alerts.
 3. Run **Scenario A**: `"Investigate failed transactions over the last seven days"` → SSE execution completes, adaptive workspace renders findings and affected customers.
 4. Run **Scenario B**: `"Compare the top three products by revenue over the last 30 days"` → ranked products and revenue chart render.

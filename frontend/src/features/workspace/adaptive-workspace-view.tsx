@@ -148,7 +148,7 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--wf-text-muted)]">
-            <Link href="/" className="inline-flex items-center gap-1 hover:text-[var(--wf-primary)]">
+            <Link href="/overview" className="inline-flex items-center gap-1 hover:text-[var(--wf-primary)]">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Overview
             </Link>
@@ -193,7 +193,7 @@ export function AdaptiveWorkspaceView({ workflowId }: { workflowId: string }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/">
+          <Link href="/overview">
             <Button variant="secondary" size="sm">
               Return to Overview
             </Button>

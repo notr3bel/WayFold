@@ -144,7 +144,7 @@ test.describe("Live Integration Browser Verification @live", () => {
     });
 
     // 2. Permanent failure -> safe termination without retry and NO Resume Workflow button
-    await page.goto("/");
+    await page.goto("/overview");
     await planObjective(page, "Compare payment gateway success rates this month.");
     await page.getByText(/controlled demo failure — synthetic fault injection/i).click();
     await page.getByLabel("Synthetic fault scenario").selectOption("permanent_failure");
@@ -157,7 +157,7 @@ test.describe("Live Integration Browser Verification @live", () => {
 
     // 3. Downstream simulated interruption at compose_workspace -> upstream checkpoints reused on resume
     await new Promise((resolve) => setTimeout(resolve, 15_000));
-    await page.goto("/");
+    await page.goto("/overview");
     await planObjective(
       page,
       "Investigate failed transactions over the last seven days, identify the likely cause and show affected customers."

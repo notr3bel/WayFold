@@ -52,7 +52,7 @@ test.describe("Milestone 5 Automated Browser Benchmark @benchmark", () => {
     await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible();
     const mbDuration = Date.now() - mbStart;
 
-    await page.goto("/");
+    await page.goto("/overview");
     const ibStart = Date.now();
     await planObjective(page, "Compare the top three products by revenue over the last 30 days.");
     await executeAndOpenWorkspace(page);
@@ -76,7 +76,7 @@ test.describe("Milestone 5 Automated Browser Benchmark @benchmark", () => {
     await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
     const mcDuration = Date.now() - mcStart;
 
-    await page.goto("/");
+    await page.goto("/overview");
     const icStart = Date.now();
     await planObjective(page, "Generate a revenue report for the previous calendar month.");
     await page.getByRole("button", { name: /approve plan/i }).click();

@@ -43,7 +43,7 @@ const refreshMock = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, refresh: refreshMock }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/",
+  usePathname: () => "/overview",
 }));
 
 vi.mock("recharts", () => ({

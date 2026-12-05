@@ -184,3 +184,20 @@ h6 {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+.wf-editorial-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--wf-border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--wf-border) 45%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@keyframes wf-fold-dash {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.wf-fold-flow {
+  animation: wf-fold-dash 2.4s linear infinite;
+}

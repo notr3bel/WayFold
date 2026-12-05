@@ -43,7 +43,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "WORKSPACE",
     items: [
-      { label: "Overview", href: "/", icon: LayoutDashboard },
+      { label: "Overview", href: "/overview", icon: LayoutDashboard },
       { label: "Transactions", href: "/transactions", icon: ArrowLeftRight },
       { label: "Customers", href: "/customers", icon: Users },
       { label: "Products", href: "/products", icon: Package },
@@ -66,7 +66,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
-  "/": "Overview",
+  "/overview": "Overview",
   "/transactions": "Transactions",
   "/customers": "Customers",
   "/products": "Products",
@@ -144,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex h-full flex-col justify-between bg-[var(--wf-surface)]">
       <div>
         <div className="flex h-14 items-center justify-between border-b border-[var(--wf-border)] px-4">
-          <Link href="/" className="focus-visible:rounded-[6px]">
+          <Link href="/overview" className="focus-visible:rounded-[6px]">
             <WayfoldLogo />
           </Link>
           <button
@@ -256,7 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
               <Link
-                href="/"
+                href="/overview"
                 className="hidden text-[var(--wf-text-muted)] hover:text-[var(--wf-primary)] sm:inline"
               >
                 Wayfold

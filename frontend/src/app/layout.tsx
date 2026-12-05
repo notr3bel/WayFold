@@ -27,8 +27,12 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Wayfold — Enterprise Operations Workspace",
-  description: "A shorter way to everything. Intent-based enterprise operations.",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://wayfold-sable.vercel.app"
+  ),
+  title: "Wayfold — A shorter way to everything.",
+  description:
+    "An intent-native web operating system that transforms human objectives into secure, executable workflows and adaptive application interfaces.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

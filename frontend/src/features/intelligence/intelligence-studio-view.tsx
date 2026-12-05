@@ -57,7 +57,7 @@ export function IntelligenceStudioView() {
     <div className="space-y-6">
       <div className="space-y-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--wf-text-muted)]">
-          <Link href="/" className="hover:text-[var(--wf-text)]">
+          <Link href="/overview" className="hover:text-[var(--wf-text)]">
             Overview
           </Link>
           <span aria-hidden="true">/</span>
