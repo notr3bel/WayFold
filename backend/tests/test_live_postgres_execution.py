@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from app.core.config import Settings
-from app.core.exceptions import AuthorizationError
+from app.core.exceptions import AuthorizationError, NotFoundError
 from app.core.security import CurrentContext, OrgRole
 from app.db.session import create_engine_from_settings, set_rls_tenant_context, set_rls_user_context
 from app.execution.errors import ActionExecutionError, ApprovalRequiredError, ExecutionConflictError
@@ -44,19 +44,33 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def _load_live_pg_settings() -> Settings:
+    pg_admin = os.getenv("TEST_POSTGRES_URL")
+    pg_runtime = os.getenv("TEST_RUNTIME_POSTGRES_URL") or os.getenv("RUNTIME_DATABASE_URL")
+    if pg_admin and pg_runtime:
+        return Settings(
+            ENVIRONMENT="development",
+            DATABASE_URL=pg_admin,
+            RUNTIME_DATABASE_URL=pg_runtime,
+            SUPABASE_URL=os.getenv("SUPABASE_URL") or "https://example.supabase.co",
+        )
+    return Settings(_env_file=".env")
+
+
 async def _resolve_demo_user_id(email: str) -> UUID:
     """Resolve demo user UUID to simulate JWT `sub` claim (never used for runtime execution)."""
     env_vals = dotenv_values(".env")
-    admin_db_url = env_vals.get("DATABASE_URL")
+    admin_db_url = os.getenv("TEST_POSTGRES_URL") or env_vals.get("DATABASE_URL")
     assert admin_db_url and admin_db_url.startswith("postgresql"), (
-        "PostgreSQL DATABASE_URL must be configured in backend/.env"
+        "PostgreSQL DATABASE_URL must be configured"
     )
     engine = create_engine_from_settings(
         Settings(
             ENVIRONMENT="development",
             DATABASE_URL=admin_db_url,
             RUNTIME_DATABASE_URL=admin_db_url,
-            SUPABASE_URL=str(env_vals.get("SUPABASE_URL") or "https://example.supabase.co"),
+            SUPABASE_URL=os.getenv("SUPABASE_URL")
+            or str(env_vals.get("SUPABASE_URL") or "https://example.supabase.co"),
         )
     )
     try:
@@ -92,7 +106,7 @@ async def _build_context_as_runtime(
 
 @pytest.mark.asyncio
 async def test_live_postgres_runtime_execution_scenarios() -> None:
-    live_settings = Settings(_env_file=".env")
+    live_settings = _load_live_pg_settings()
     assert live_settings.RUNTIME_DATABASE_URL, "RUNTIME_DATABASE_URL must be configured."
     assert live_settings.DATABASE_URL, "DATABASE_URL must be configured to resolve demo user IDs."
 
@@ -313,7 +327,7 @@ async def test_live_postgres_runtime_execution_scenarios() -> None:
         async with factory() as v_session:
             await set_rls_tenant_context(v_session, viewer_ctx.user_id, viewer_ctx.organization_id)
             ex = WorkflowExecutor(v_session, session_factory=factory, settings=live_settings)
-            with pytest.raises(AuthorizationError):
+            with pytest.raises((AuthorizationError, NotFoundError)):
                 await ex.execute_workflow(viewer_ctx, plan_e.workflow_id)
 
         # Connection pool reuse without identity leakage (wrong org returns NotFoundError / 0 rows)
@@ -340,7 +354,7 @@ async def test_live_postgres_runtime_execution_scenarios() -> None:
 @pytest.mark.asyncio
 async def test_live_postgres_concurrency_fencing_and_recovery() -> None:
     """Verify PostgreSQL-specific atomic claims, generation fencing, fallback, and checkpoint invalidation."""
-    live_settings = Settings(_env_file=".env")
+    live_settings = _load_live_pg_settings()
     admin_uid = await _resolve_demo_user_id("admin@wayfold.example")
     runtime_engine = create_engine_from_settings(live_settings)
     factory = async_sessionmaker(

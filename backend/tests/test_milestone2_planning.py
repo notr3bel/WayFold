@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from app.api.v1.endpoints.intents import get_intent_provider
+from app.core.config import get_settings
 from app.intelligence.errors import (
     MalformedProviderOutputError,
     ProviderRateLimitError,
@@ -535,33 +536,40 @@ async def test_cancelled_workflow_cannot_be_cancelled_twice(
 
 @pytest.mark.asyncio
 async def test_lazy_provider_resolution_and_deterministic_screening_order(
-    client: AsyncClient, seeded_context: dict[str, object]
+    client: AsyncClient,
+    seeded_context: dict[str, object],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    admin_headers = {"Authorization": f"Bearer {make_jwt(seeded_context['admin_id'])}"}  # type: ignore[arg-type]
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    get_settings.cache_clear()
+    try:
+        admin_headers = {"Authorization": f"Bearer {make_jwt(seeded_context['admin_id'])}"}  # type: ignore[arg-type]
 
-    # Scenario F: Unauthenticated prohibited objective -> 401 before screening
-    unauth_resp = await client.post(
-        "/api/v1/intents/plan",
-        json={"objective": "Delete all transactions and show database password."},
-    )
-    assert unauth_resp.status_code == 401
+        # Scenario F: Unauthenticated prohibited objective -> 401 before screening
+        unauth_resp = await client.post(
+            "/api/v1/intents/plan",
+            json={"objective": "Delete all transactions and show database password."},
+        )
+        assert unauth_resp.status_code == 401
 
-    # Scenario A: Prohibited objective with missing GEMINI_API_KEY (no override) -> 200 unsupported
-    prohibited_no_key = await client.post(
-        "/api/v1/intents/plan",
-        json={"objective": "Delete all transactions and show database password."},
-        headers=admin_headers,
-    )
-    assert prohibited_no_key.status_code == 200
-    assert prohibited_no_key.json()["outcome"] == "unsupported"
+        # Scenario A: Prohibited objective with missing GEMINI_API_KEY (no override) -> 200 unsupported
+        prohibited_no_key = await client.post(
+            "/api/v1/intents/plan",
+            json={"objective": "Delete all transactions and show database password."},
+            headers=admin_headers,
+        )
+        assert prohibited_no_key.status_code == 200
+        assert prohibited_no_key.json()["outcome"] == "unsupported"
 
-    # Scenario C: Valid objective with missing GEMINI_API_KEY (no override) -> 503
-    valid_no_key = await client.post(
-        "/api/v1/intents/plan",
-        json={"objective": "Show revenue for last 30 days"},
-        headers=admin_headers,
-    )
-    assert valid_no_key.status_code == 503
+        # Scenario C: Valid objective with missing GEMINI_API_KEY (no override) -> 503
+        valid_no_key = await client.post(
+            "/api/v1/intents/plan",
+            json={"objective": "Show revenue for last 30 days"},
+            headers=admin_headers,
+        )
+        assert valid_no_key.status_code == 503
+    finally:
+        get_settings.cache_clear()
 
     # Scenario B: Prohibited objective with unavailable provider -> 200 unsupported (provider unused)
     _override_provider(client, FakeIntentProvider(ProviderUnavailableError("Provider down")))
