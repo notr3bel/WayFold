@@ -11,7 +11,7 @@ from app.schemas.workflow import (
     WorkflowPlanDetail,
     WorkflowStepPlan,
 )
-from app.workflows.graph import validate_and_toposort
+from app.workflows.graph import GraphValidationError, validate_and_toposort
 from app.workflows.optimizer import WorkflowOptimizer
 from app.workflows.policies import PolicyEngine
 from app.workflows.registry import DEFAULT_ACTION_REGISTRY, ActionRegistry
@@ -49,6 +49,8 @@ class DeterministicWorkflowPlanner:
     ) -> tuple[WorkflowPlanDetail, list[str]]:
         t0 = time.perf_counter()
         raw_steps = self._expand_intent_to_steps(intent)
+        if not raw_steps:
+            raise GraphValidationError("Workflow plan must contain at least one executable step.")
 
         # Append compose_workspace as the final presentation sink
         leaf_keys = self._find_leaf_keys(raw_steps)
@@ -161,7 +163,13 @@ class DeterministicWorkflowPlanner:
         )
 
     def _expand_intent_to_steps(self, intent: NormalizedIntent) -> list[WorkflowStepPlan]:
+        if intent.intent_type == IntentType.COMPOUND_ANALYSIS and not intent.sub_intents:
+            raise GraphValidationError(
+                "Compound analysis intent requires at least one executable sub-intent."
+            )
         targets = intent.sub_intents or [intent.intent_type]
+        if not targets:
+            raise GraphValidationError("Workflow plan must contain at least one executable step.")
         steps: list[WorkflowStepPlan] = []
         date_params = {
             "start_date": intent.period_start.isoformat(),
@@ -218,11 +226,6 @@ class DeterministicWorkflowPlanner:
                         else {}
                     ),
                     **({"limit": intent.ranking_limit} if intent.ranking_limit else {}),
-                    **(
-                        {"sort_by": "amount_cents", "sort_order": "desc"}
-                        if intent.ranking_metric == RankingMetric.AMOUNT
-                        else {}
-                    ),
                 }
                 steps.append(
                     self._make_step(
@@ -366,15 +369,12 @@ class DeterministicWorkflowPlanner:
                     )
                 )
             else:
-                steps.append(
-                    self._make_step(
-                        f"{prefix}_calc_revenue",
-                        len(steps),
-                        "calculate_revenue",
-                        {**date_params},
-                    )
+                raise GraphValidationError(
+                    f"Unsupported or unhandled intent type for workflow planning: '{sub}'."
                 )
 
+        if not steps:
+            raise GraphValidationError("Workflow plan must contain at least one executable step.")
         return steps
 
     @staticmethod

@@ -68,6 +68,10 @@ def has_contextual_period_reference(objective: str) -> bool:
     return bool(_CONTEXTUAL_PERIOD_RE.search(objective))
 
 
+def has_contextual_product_reference(objective: str) -> bool:
+    return bool(_CONTEXTUAL_PRODUCTS_RE.search(objective))
+
+
 async def load_trusted_source_context(
     repo: WorkflowRepository,
     ctx: CurrentContext,

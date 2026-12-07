@@ -54,7 +54,7 @@ from app.schemas.artifacts import (
     WorkspaceCompositionResult,
 )
 from pydantic import BaseModel
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 ActionHandler = Callable[[ActionExecutionContext], Awaitable[BaseModel]]
@@ -652,16 +652,39 @@ async def handle_get_customer_details(actx: ActionExecutionContext) -> CustomerD
     if cust_id_raw:
         cust_id = UUID(str(cust_id_raw))
     else:
-        stmt = (
-            select(Customer.id)
-            .where(Customer.organization_id == org_id)
-            .order_by(Customer.created_at.desc())
-            .limit(1)
+        customer_query = str(actx.parameters.get("customer_query") or "").strip()
+        if not customer_query:
+            raise ActionExecutionError(
+                "CUSTOMER_REQUIRED",
+                "A specific customer reference is required to inspect customer details.",
+            )
+        pattern = f"%{customer_query}%"
+        rows = list(
+            (
+                await actx.session.execute(
+                    select(Customer.id)
+                    .where(
+                        Customer.organization_id == org_id,
+                        or_(Customer.name.ilike(pattern), Customer.email.ilike(pattern)),
+                    )
+                    .order_by(Customer.name.asc())
+                    .limit(2)
+                )
+            )
+            .scalars()
+            .all()
         )
-        found = (await actx.session.execute(stmt)).scalar_one_or_none()
-        if found is None:
-            raise ActionExecutionError("CUSTOMER_NOT_FOUND", "No customer found in organization.")
-        cust_id = found
+        if not rows:
+            raise ActionExecutionError(
+                "CUSTOMER_NOT_FOUND",
+                f"No customer found matching '{customer_query}'.",
+            )
+        if len(rows) > 1:
+            raise ActionExecutionError(
+                "AMBIGUOUS_CUSTOMER",
+                f"Multiple customers match '{customer_query}'; select a specific customer.",
+            )
+        cust_id = rows[0]
 
     detail = await repo.get_customer_detail(org_id, cust_id)
     if detail is None:

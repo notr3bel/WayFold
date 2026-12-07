@@ -108,10 +108,16 @@ def resolve_time_preset(
         end = datetime(prev_year, prev_month, last_day, 23, 59, 59, 999999, tzinfo=UTC)
         return start, end, f"{start.strftime('%B %Y')} (UTC)"
 
-    if effective == RelativeTimePreset.EXPLICIT and explicit_start:
+    if effective == RelativeTimePreset.EXPLICIT or (
+        preset is None and (explicit_start is not None or explicit_end is not None)
+    ):
+        start_raw = explicit_start.strip() if explicit_start else ""
+        end_raw = explicit_end.strip() if explicit_end else ""
+        if not start_raw or not end_raw:
+            raise BadRequestError("Explicit date range requires both start and end dates")
         try:
-            start = _parse_iso_date(explicit_start, end_of_day=False)
-            end = _parse_iso_date(explicit_end, end_of_day=True) if explicit_end else now_utc
+            start = _parse_iso_date(start_raw, end_of_day=False)
+            end = _parse_iso_date(end_raw, end_of_day=True)
         except ValueError as exc:
             raise BadRequestError("Invalid explicit date format in objective") from exc
         if start > end:
@@ -159,9 +165,21 @@ class IntentNormalizer:
                 choices=choices,
             )
 
-        # Deterministic ambiguity checks
+        if not compiled.primary_objective.strip():
+            raise BadRequestError("Objective cannot be empty or whitespace-only.")
+
+        # Deterministic ambiguity checks (including compound sub-intents)
+        requested_targets = list(dict.fromkeys(compiled.requested_capabilities))
+        effective_targets = (
+            requested_targets
+            if compiled.intent_type == IntentType.COMPOUND_ANALYSIS and requested_targets
+            else list(dict.fromkeys([compiled.intent_type, *requested_targets]))
+        )
         if (
-            compiled.intent_type in (IntentType.PRODUCT_RANKING, IntentType.PRODUCT_COMPARISON)
+            any(
+                t in (IntentType.PRODUCT_RANKING, IntentType.PRODUCT_COMPARISON)
+                for t in effective_targets
+            )
             and compiled.ranking_metric is None
         ):
             return NormalizationResult(
@@ -172,7 +190,7 @@ class IntentNormalizer:
             )
 
         if (
-            compiled.intent_type == IntentType.REPORT_GENERATION
+            IntentType.REPORT_GENERATION in effective_targets
             and compiled.report_type is None
             and compiled.time_preset is None
         ):
@@ -234,6 +252,11 @@ class IntentNormalizer:
                 resolved_customer = ResolvedEntityRef(
                     id=rows[0].id, label=rows[0].name, entity_type="customer"
                 )
+            elif q_str and any(
+                t in (IntentType.CUSTOMER_INSPECTION, IntentType.CUSTOMER_ACTIVITY_ANALYSIS)
+                for t in effective_targets
+            ):
+                raise BadRequestError(f"No customer found matching '{q_str}'.")
 
         resolved_product: ResolvedEntityRef | None = None
         if compiled.product_query:
@@ -285,6 +308,14 @@ class IntentNormalizer:
                 resolved_product = ResolvedEntityRef(
                     id=rows[0].id, label=rows[0].name, entity_type="product"
                 )
+            elif pq_str and any(
+                t in (IntentType.PRODUCT_RANKING, IntentType.PRODUCT_COMPARISON)
+                for t in effective_targets
+            ):
+                from app.intelligence.context_resolver import has_contextual_product_reference
+
+                if not has_contextual_product_reference(pq_str):
+                    raise BadRequestError(f"No product found matching '{pq_str}'.")
 
         now = self.clock()
         period_start, period_end, time_label = resolve_time_preset(

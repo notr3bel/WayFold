@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class IntentType(StrEnum):
@@ -58,6 +58,15 @@ class CompiledIntent(BaseModel):
     schema_version: Literal["1.0"] = "1.0"
     intent_type: IntentType
     primary_objective: str = Field(..., min_length=1, max_length=300)
+
+    @field_validator("primary_objective")
+    @classmethod
+    def _validate_primary_objective(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("primary_objective must not be empty or whitespace-only.")
+        return cleaned
+
     requested_capabilities: list[IntentType] = Field(default_factory=list, max_length=6)
     time_preset: RelativeTimePreset | None = None
     explicit_start_date: str | None = Field(default=None, max_length=32)
@@ -135,6 +144,16 @@ class PlanIntentRequest(BaseModel):
 
     objective: str = Field(..., min_length=3, max_length=500)
     source_workflow_id: UUID | None = None
+
+    @field_validator("objective")
+    @classmethod
+    def _validate_objective(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Objective must contain at least 3 non-whitespace characters.")
+        if len(cleaned) > 500:
+            raise ValueError("Objective must not exceed 500 characters.")
+        return cleaned
 
 
 class ClarifyIntentRequest(BaseModel):

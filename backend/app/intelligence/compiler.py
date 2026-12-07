@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.core.exceptions import BadRequestError
 from app.intelligence.errors import ProviderUnavailableError
 from app.intelligence.normalization import IntentNormalizer, NormalizationResult
 from app.intelligence.provider import IntentProvider, ProviderCompileResult
@@ -40,6 +41,8 @@ class IntentCompiler:
         organization_id: UUID,
     ) -> CompilationOutput:
         cleaned = objective.strip()
+        if not cleaned:
+            raise BadRequestError("Objective cannot be empty or whitespace-only.")
 
         # Deterministic fail-closed check before calling external AI
         matched_unsupported = [

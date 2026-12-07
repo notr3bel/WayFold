@@ -2,6 +2,7 @@ import json
 from dataclasses import dataclass
 
 from app.schemas.workflow import WorkflowStepPlan
+from app.workflows.graph import validate_and_toposort
 from app.workflows.registry import ActionRegistry
 
 
@@ -30,9 +31,16 @@ class WorkflowOptimizer:
         self.registry = registry
 
     def optimize(self, steps: list[WorkflowStepPlan]) -> OptimizationResult:
-        original_count = len(steps)
+        validated = validate_and_toposort(
+            steps,
+            self.registry,
+            max_steps=max(len(steps), 12),
+            max_edges=max(sum(len(s.depends_on) for s in steps), 32),
+        )
+        ordered_steps = validated.ordered_steps
+        original_count = len(ordered_steps)
         original_round_trips = sum(
-            self.registry.require(s.action_id).estimated_db_round_trips for s in steps
+            self.registry.require(s.action_id).estimated_db_round_trips for s in ordered_steps
         )
 
         canonical_map: dict[
@@ -42,7 +50,7 @@ class WorkflowOptimizer:
         kept_steps: list[WorkflowStepPlan] = []
         notes: list[str] = []
 
-        for step in steps:
+        for step in ordered_steps:
             action = self.registry.require(step.action_id)
             remapped_deps = tuple(
                 sorted(dict.fromkeys(remap_keys.get(dep, dep) for dep in step.depends_on))
