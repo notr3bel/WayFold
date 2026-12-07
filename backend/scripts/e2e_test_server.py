@@ -41,8 +41,8 @@ os.environ["CORS_ORIGINS"] = json.dumps(
     [FRONTEND_ORIGIN, "http://127.0.0.1:3001", "http://localhost:3000"]
 )
 os.environ["GEMINI_API_KEY"] = ""
-os.environ["RATE_LIMIT_REQUESTS"] = "600"
-os.environ["SENSITIVE_RATE_LIMIT_REQUESTS"] = "200"
+os.environ["RATE_LIMIT_REQUESTS"] = os.getenv("E2E_RATE_LIMIT_REQUESTS", "5000")
+os.environ["SENSITIVE_RATE_LIMIT_REQUESTS"] = os.getenv("E2E_SENSITIVE_RATE_LIMIT_REQUESTS", "2000")
 
 sys.path.insert(0, str(BACKEND_DIR))
 
