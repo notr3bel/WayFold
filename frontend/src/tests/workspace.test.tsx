@@ -395,6 +395,26 @@ describe("Protected navigation middleware", () => {
 describe("WorkflowPlanPreview execution", () => {
   it("executes a planned workflow and displays verified results", async () => {
     vi.restoreAllMocks();
+    vi.spyOn(intentsApi, "streamExecuteWorkflow").mockRejectedValue(
+      new TypeError("stream unavailable")
+    );
+    vi.spyOn(intentsApi, "getWorkflowExecution").mockResolvedValue({
+      ...SAMPLE_PLAN_RESPONSE.plan!,
+      plan_digest: "abc123",
+      approval_status: "not_required",
+      approved_by: null,
+      approved_at: null,
+      execution_attempt_id: null,
+      started_at: null,
+      completed_at: null,
+      execution_duration_ms: null,
+      verification_status: null,
+      result_summary: null,
+      error_code: null,
+      error_message: null,
+      workspace_contract: null,
+      steps: [],
+    });
     const execSpy = vi.spyOn(intentsApi, "executeWorkflow").mockResolvedValue({
       workflow_id: SAMPLE_PLAN_RESPONSE.plan!.workflow_id,
       objective: SAMPLE_PLAN_RESPONSE.plan!.objective,

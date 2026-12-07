@@ -1,3 +1,4 @@
+import { createClient } from "@/lib/supabase/client";
 import { API_BASE, ApiError, apiFetch, getAccessToken } from "@/services/api-client";
 import type { PaginatedResponse } from "@/types/api";
 import type {
@@ -139,6 +140,15 @@ export const intentsApi = {
       signal: options.signal,
     });
 
+    if (response.status === 401) {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+        window.location.assign("/login?reason=session_expired");
+      }
+      throw new ApiError("Session expired. Please sign in again.", 401, "authentication_error");
+    }
+
     if (!response.ok) {
       throw new ApiError(
         `Execution stream failed (${response.status})`,
@@ -156,41 +166,59 @@ export const intentsApi = {
     const seenSeq = new Set<number>();
     let finalExecution: WorkflowExecutionResponse | null = null;
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      const frames = buffer.split("\n\n");
-      buffer = frames.pop() ?? "";
-      for (const frame of frames) {
-        const dataLines = frame
-          .split("\n")
-          .filter((l) => l.startsWith("data:"))
-          .map((l) => l.slice(5).trim());
-        if (dataLines.length === 0) continue;
-        try {
-          const parsed = JSON.parse(dataLines.join("\n")) as WorkflowExecutionEvent;
-          if (typeof parsed.sequence === "number" && seenSeq.has(parsed.sequence)) {
-            continue;
-          }
-          if (typeof parsed.sequence === "number") {
-            seenSeq.add(parsed.sequence);
-          }
-          if (parsed.event_type === "workflow.error") {
-            throw new ApiError(
-              parsed.error_message ?? "Workflow execution failed.",
-              409,
-              parsed.error_code ?? "EXECUTION_ERROR"
-            );
-          }
-          options.onEvent(parsed);
-          if (parsed.execution) {
-            finalExecution = parsed.execution;
-          }
-        } catch (err) {
-          if (err instanceof ApiError) throw err;
+    const processFrame = (frame: string) => {
+      const dataLines = frame
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trim());
+      if (dataLines.length === 0) return;
+      try {
+        const parsed = JSON.parse(dataLines.join("\n")) as WorkflowExecutionEvent;
+        if (typeof parsed.sequence === "number" && seenSeq.has(parsed.sequence)) {
+          return;
         }
+        if (typeof parsed.sequence === "number") {
+          seenSeq.add(parsed.sequence);
+        }
+        if (parsed.event_type === "workflow.error") {
+          throw new ApiError(
+            parsed.error_message ?? "Workflow execution failed.",
+            409,
+            parsed.error_code ?? "EXECUTION_ERROR"
+          );
+        }
+        options.onEvent(parsed);
+        if (parsed.execution) {
+          finalExecution = parsed.execution;
+        }
+      } catch (err) {
+        if (err instanceof ApiError) throw err;
+      }
+    };
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            processFrame(buffer);
+          }
+          break;
+        }
+        buffer += decoder.decode(value, { stream: true });
+
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) {
+          processFrame(frame);
+        }
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // Ignore if stream is already closed/errored
       }
     }
     return finalExecution;

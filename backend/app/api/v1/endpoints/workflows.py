@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 from typing import Any
 from uuid import UUID
@@ -263,7 +264,33 @@ async def stream_execute_workflow(
                 }
             )
         finally:
-            await queue.put(None)
+            if queue.full():
+                queued: list[dict[str, Any] | None] = []
+                while not queue.empty():
+                    try:
+                        queued.append(queue.get_nowait())
+                    except asyncio.QueueEmpty:
+                        break
+                drop_idx = next(
+                    (
+                        i
+                        for i, ev in enumerate(queued)
+                        if ev is not None
+                        and ev.get("event_type")
+                        not in (
+                            "workflow.error",
+                            "workflow.execution_completed",
+                            "workflow.completed",
+                            "workflow.interrupted",
+                        )
+                    ),
+                    0,
+                )
+                if queued:
+                    queued.pop(drop_idx)
+                for ev in queued:
+                    queue.put_nowait(ev)
+            queue.put_nowait(None)
 
     async def _event_generator():
         task = asyncio.create_task(_run_execution())
@@ -282,6 +309,8 @@ async def stream_execute_workflow(
         finally:
             if not task.done():
                 task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, TimeoutError, Exception):
+                await asyncio.wait_for(task, timeout=2.0)
 
     return StreamingResponse(
         _event_generator(),

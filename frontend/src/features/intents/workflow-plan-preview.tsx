@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import { WorkflowExecutionPanel } from "@/features/intents/workflow-execution-pa
 import { formatIstDateTime } from "@/lib/format";
 import { QUERY_STALE_TIMES } from "@/lib/query-policies";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/services/api-client";
 import { intentsApi } from "@/services/intents";
 import type {
   DemoFaultConfig,
@@ -47,6 +48,12 @@ export function WorkflowPlanPreview({
   onStateChange?: (state: WorkflowPreviewState) => void;
 }) {
   const queryClient = useQueryClient();
+  const streamAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort();
+    };
+  }, []);
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(
     plan.steps[0]?.step_key ?? null
   );
@@ -151,10 +158,13 @@ export function WorkflowPlanPreview({
           ? { step_key: demoStepKey, scenario: demoScenario, fail_attempts: 1 }
           : null;
       if (typeof intentsApi.streamExecuteWorkflow === "function") {
+        const controller = new AbortController();
+        streamAbortRef.current = controller;
         try {
           const streamed = await intentsApi.streamExecuteWorkflow(plan.workflow_id, {
             idempotency_key: idempotencyKey,
             demo_fault_injection: demoConfig,
+            signal: controller.signal,
             onEvent: (ev) => {
               if (ev.step_key && ev.status) {
                 const stepKey = ev.step_key;
@@ -188,16 +198,24 @@ export function WorkflowPlanPreview({
           if (postStream.status !== "planned" && postStream.status !== "awaiting_approval") {
             return postStream;
           }
-        } catch {
-          // Retrieve authoritative persisted status before any fallback execution
+        } catch (err) {
+          if (err instanceof ApiError) {
+            throw err;
+          }
+          if (err instanceof DOMException && err.name === "AbortError") {
+            throw err;
+          }
+          // Transport interruption: reconcile authoritative persisted status before any fallback execution
+          let latest: WorkflowExecutionResponse | null = null;
           try {
             for (let poll = 0; poll < 8; poll++) {
-              const latest = await intentsApi.getWorkflowExecution(plan.workflow_id);
+              latest = await intentsApi.getWorkflowExecution(plan.workflow_id);
               if (
                 latest.status === "completed" ||
                 latest.status === "partially_completed" ||
                 latest.status === "failed" ||
-                latest.status === "interrupted"
+                latest.status === "interrupted" ||
+                latest.status === "cancelled"
               ) {
                 return latest;
               }
@@ -207,7 +225,14 @@ export function WorkflowPlanPreview({
               await new Promise((r) => setTimeout(r, 400));
             }
           } catch {
-            // Proceed only if authoritative check confirms workflow is not yet executed
+            throw err;
+          }
+          if (latest && (latest.status === "running" || latest.status === "recovering")) {
+            return latest;
+          }
+        } finally {
+          if (streamAbortRef.current === controller) {
+            streamAbortRef.current = null;
           }
         }
       }
@@ -227,7 +252,6 @@ export function WorkflowPlanPreview({
       queryClient.invalidateQueries({ queryKey: ["workflow-execution", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["workflow-workspace", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
-      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
     },
     onError: (err: Error) => {
       setProgressText(null);
@@ -247,7 +271,6 @@ export function WorkflowPlanPreview({
       queryClient.invalidateQueries({ queryKey: ["workflow-execution", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["workflow-workspace", plan.workflow_id] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
-      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
     },
     onError: (err: Error) => {
       setExecError(err.message);

@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import heapq
 import time
 from collections import defaultdict
@@ -608,15 +609,17 @@ class WorkflowExecutor:
 
         t0 = self.clock_fn()
         deadline_monotonic = t0 + self.settings.WORKFLOW_EXECUTION_TIMEOUT_SECONDS
+        step_outcomes: dict[str, _StepOutcome] = dict(reused_checkpoints)
         interrupted_step: str | None = None
         try:
-            step_outcomes, interrupted_step = await asyncio.wait_for(
+            _, interrupted_step = await asyncio.wait_for(
                 self._run_dag(
                     ctx,
                     detail,
                     claim=claim,
                     deadline_monotonic=deadline_monotonic,
                     reused_checkpoints=reused_checkpoints,
+                    outcomes=step_outcomes,
                     demo_fault=validated_fault,
                     correlation_id=correlation_id,
                     emit=_emit,
@@ -625,7 +628,6 @@ class WorkflowExecutor:
             )
             overall_timed_out = False
         except TimeoutError:
-            step_outcomes = dict(reused_checkpoints)
             overall_timed_out = True
 
         total_duration_ms = max(1, int((self.clock_fn() - t0) * 1000))
@@ -936,6 +938,7 @@ class WorkflowExecutor:
         claim: ExecutionClaim,
         deadline_monotonic: float,
         reused_checkpoints: dict[str, _StepOutcome] | None = None,
+        outcomes: dict[str, _StepOutcome] | None = None,
         demo_fault: DemoFaultConfigRequest | None = None,
         correlation_id: str | None = None,
         emit: Callable[..., Awaitable[None]] | None = None,
@@ -951,7 +954,8 @@ class WorkflowExecutor:
                 dependents[dep].append(s.step_key)
 
         produced_artifacts: dict[str, BaseModel] = {}
-        outcomes: dict[str, _StepOutcome] = {}
+        if outcomes is None:
+            outcomes = {}
         reused = reused_checkpoints or {}
         for cp_key, cp_outcome in reused.items():
             outcomes[cp_key] = cp_outcome
@@ -972,6 +976,7 @@ class WorkflowExecutor:
         is_sqlite = bind is not None and bind.dialect.name == "sqlite"
         max_concurrency = 1 if is_sqlite else self.settings.EXECUTION_MAX_CONCURRENCY
         semaphore = asyncio.Semaphore(max_concurrency)
+        request_session_lock = asyncio.Lock()
 
         blocked_keys: set[str] = set()
         in_flight: dict[asyncio.Task[_StepOutcome], str] = {}
@@ -999,6 +1004,7 @@ class WorkflowExecutor:
                     step_plan,
                     dict(produced_artifacts),
                     use_request_session=is_sqlite,
+                    session_lock=request_session_lock if is_sqlite else None,
                     deadline_monotonic=deadline_monotonic,
                     demo_fault=demo_fault,
                     correlation_id=correlation_id,
@@ -1006,77 +1012,117 @@ class WorkflowExecutor:
                 )
 
         interrupted_step: str | None = None
-        while ready_heap or in_flight:
-            while ready_heap and interrupted_step is None:
-                _, key = heapq.heappop(ready_heap)
-                if key in blocked_keys:
-                    continue
-                if (
-                    demo_fault is not None
-                    and demo_fault.scenario == "simulated_interruption"
-                    and key == demo_fault.step_key
-                ):
-                    interrupted_step = key
+        try:
+            while ready_heap or in_flight:
+                while ready_heap and interrupted_step is None:
+                    _, key = heapq.heappop(ready_heap)
+                    if key in blocked_keys:
+                        continue
+                    if (
+                        demo_fault is not None
+                        and demo_fault.scenario == "simulated_interruption"
+                        and key == demo_fault.step_key
+                    ):
+                        interrupted_step = key
+                        break
+                    task = asyncio.create_task(_execute_one(step_map[key]))
+                    in_flight[task] = key
+
+                if not in_flight:
                     break
-                task = asyncio.create_task(_execute_one(step_map[key]))
-                in_flight[task] = key
 
-            if not in_flight:
-                break
-
-            done, _ = await asyncio.wait(in_flight.keys(), return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                key = in_flight.pop(task)
-                outcome = task.result()
-                outcomes[key] = outcome
-                if emit is not None:
-                    await emit(
-                        "step.completed" if outcome.status == "succeeded" else "step.failed",
-                        step_key=key,
-                        action_id=step_map[key].action_id,
-                        status=outcome.status,
-                        duration_ms=outcome.duration_ms,
-                        attempt_count=outcome.attempt_count,
-                        fallback_used=outcome.fallback_used,
-                        fallback_action_id=outcome.fallback_action_id,
-                        verification_status=outcome.verification_status,
-                        error_code=outcome.error_code,
-                        error_message=outcome.error_message,
-                    )
-                if outcome.status == "succeeded" and outcome.artifact is not None:
-                    for art_name in outcome.output_keys:
-                        produced_artifacts[art_name] = outcome.artifact
-                    if interrupted_step is None:
-                        for child in dependents.get(key, []):
-                            in_degree[child] -= 1
-                            if in_degree[child] == 0 and child not in blocked_keys:
-                                heapq.heappush(ready_heap, (step_map[child].step_index, child))
-                else:
-                    _mark_blocked_descendants(key)
+                done, _ = await asyncio.wait(in_flight.keys(), return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    key = in_flight.pop(task)
+                    outcome = task.result()
+                    outcomes[key] = outcome
                     if emit is not None:
-                        for b_key in blocked_keys:
-                            if b_key not in outcomes:
-                                await emit(
-                                    "step.skipped",
-                                    step_key=b_key,
-                                    action_id=step_map[b_key].action_id,
-                                    status="skipped",
-                                )
+                        await emit(
+                            "step.completed" if outcome.status == "succeeded" else "step.failed",
+                            step_key=key,
+                            action_id=step_map[key].action_id,
+                            status=outcome.status,
+                            duration_ms=outcome.duration_ms,
+                            attempt_count=outcome.attempt_count,
+                            fallback_used=outcome.fallback_used,
+                            fallback_action_id=outcome.fallback_action_id,
+                            verification_status=outcome.verification_status,
+                            error_code=outcome.error_code,
+                            error_message=outcome.error_message,
+                        )
+                    if outcome.status == "succeeded" and outcome.artifact is not None:
+                        for art_name in outcome.output_keys:
+                            produced_artifacts[art_name] = outcome.artifact
+                        if interrupted_step is None:
+                            for child in dependents.get(key, []):
+                                in_degree[child] -= 1
+                                if in_degree[child] == 0 and child not in blocked_keys:
+                                    heapq.heappush(ready_heap, (step_map[child].step_index, child))
+                    else:
+                        _mark_blocked_descendants(key)
+                        if emit is not None:
+                            for b_key in blocked_keys:
+                                if b_key not in outcomes:
+                                    await emit(
+                                        "step.skipped",
+                                        step_key=b_key,
+                                        action_id=step_map[b_key].action_id,
+                                        status="skipped",
+                                    )
 
-            if not is_sqlite:
-                await renew_execution_lease(
-                    self.session, claim, lease_seconds=self.settings.EXECUTION_LEASE_SECONDS
-                )
-            if interrupted_step is not None and not in_flight:
-                break
+                if not is_sqlite:
+                    async with self.session_factory() as lease_session:
+                        await set_rls_tenant_context(
+                            lease_session, ctx.user_id, ctx.organization_id
+                        )
+                        renewed = await renew_execution_lease(
+                            lease_session,
+                            claim,
+                            lease_seconds=self.settings.EXECUTION_LEASE_SECONDS,
+                        )
+                        if not renewed:
+                            await lease_session.rollback()
+                            raise ExecutionConflictError(
+                                "Stale execution ownership detected during lease renewal."
+                            )
+                        await lease_session.commit()
+                if interrupted_step is not None and not in_flight:
+                    break
+        finally:
+            if in_flight:
+                remaining = list(in_flight.keys())
+                for pending_task in remaining:
+                    if not pending_task.done():
+                        pending_task.cancel()
+                with contextlib.suppress(TimeoutError, Exception):
+                    await asyncio.wait_for(
+                        asyncio.gather(*remaining, return_exceptions=True),
+                        timeout=2.0,
+                    )
 
         return outcomes, interrupted_step
 
-    async def _is_cancellation_requested(self, ctx: CurrentContext, workflow_id: UUID) -> bool:
+    async def _is_cancellation_requested(
+        self,
+        ctx: CurrentContext,
+        workflow_id: UUID,
+        *,
+        use_request_session: bool = True,
+        session_lock: asyncio.Lock | None = None,
+    ) -> bool:
         stmt = select(WorkflowRun.status).where(
             WorkflowRun.id == workflow_id,
             WorkflowRun.organization_id == ctx.organization_id,
         )
+        if not use_request_session:
+            async with self.session_factory() as iso_session:
+                await set_rls_tenant_context(iso_session, ctx.user_id, ctx.organization_id)
+                status_val = (await iso_session.execute(stmt)).scalar_one_or_none()
+                return status_val == "cancelled"
+        if session_lock is not None:
+            async with session_lock:
+                status_val = (await self.session.execute(stmt)).scalar_one_or_none()
+                return status_val == "cancelled"
         status_val = (await self.session.execute(stmt)).scalar_one_or_none()
         return status_val == "cancelled"
 
@@ -1184,6 +1230,7 @@ class WorkflowExecutor:
         upstream_artifacts: dict[str, BaseModel],
         *,
         use_request_session: bool,
+        session_lock: asyncio.Lock | None = None,
         deadline_monotonic: float,
         demo_fault: DemoFaultConfigRequest | None = None,
         correlation_id: str | None = None,
@@ -1261,7 +1308,12 @@ class WorkflowExecutor:
                 last_classified = classified
                 attempt_history.append(classified.to_metadata())
 
-                cancelled = await self._is_cancellation_requested(ctx, workflow_id)
+                cancelled = await self._is_cancellation_requested(
+                    ctx,
+                    workflow_id,
+                    use_request_session=use_request_session,
+                    session_lock=session_lock,
+                )
                 can_retry = should_retry(
                     classified,
                     action=action,
@@ -1290,7 +1342,12 @@ class WorkflowExecutor:
                             error_message=classified.message,
                         )
                     await self.sleep_fn(backoff_s)
-                    if await self._is_cancellation_requested(ctx, workflow_id):
+                    if await self._is_cancellation_requested(
+                        ctx,
+                        workflow_id,
+                        use_request_session=use_request_session,
+                        session_lock=session_lock,
+                    ):
                         break
                     if emit is not None:
                         await emit(
