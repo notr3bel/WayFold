@@ -97,6 +97,22 @@ Instead of forcing a user to discover pages and stitch filters together, Wayfold
 | **Follow-Up Analysis** | Re-enter entity IDs & dates on new pages | Contextual continuation inheriting verified IDs & provenance |
 | **Output Surface** | Static generic tables | Versioned `v2.0` Adaptive Workspace composed for the objective |
 
+### WebIntentOS Problem Statement Traceability
+
+| WebIntentOS Requirement | Implemented Capability in Wayfold |
+| --- | --- |
+| Natural-language objective interpretation | `GeminiIntentProvider` (`gemini-flash-lite-latest`) compiles objectives into strict `CompiledIntent` (`extra="forbid"`) after deterministic pre-screening |
+| Executable application actions | 17 allowlisted handlers in `DEFAULT_ACTION_REGISTRY` / `ACTION_HANDLERS` mapped 1:1 to backend Python functions (domain-scoped, no arbitrary web automation) |
+| Permission validation | Database-authoritative `OrgRole` (`ADMIN`, `OPERATOR`, `ANALYST`, `VIEWER`) enforced by `PolicyEngine`, `WorkflowExecutor`, and PostgreSQL RLS |
+| Valid workflow construction | `DeterministicWorkflowPlanner` + `validate_and_toposort()` enforce cycle-free, artifact-consistent DAGs ($O(V \log V + E)$) |
+| Safe workflow optimization | `WorkflowOptimizer` deduplicates identical read-only steps and remaps dependencies without removing mutations or approval gates (local deterministic optimization) |
+| Clarification | `IntentNormalizer` + `ClarificationStore` detect missing/ambiguous parameters (`ranking_metric`, `report_type`, `customer_id`, `product_id`, dates) and return structured choices |
+| Execution verification | `verify_action_output()` validates output schemas, tenant ownership, integer-cent monetary reconciliation, and persisted artifacts |
+| Failure recovery | Bounded retries (`RETRY_MAX_ATTEMPTS=3`), registered fallbacks (`analyze_failures_fallback`), atomic lease fencing, and checkpoint-based `POST .../resume` |
+| Auditability | Append-only `audit_logs` (`SELECT`/`INSERT` only for `wayfold_runtime`) with outcome filtering and pagination |
+| Contextual continuation | `ContextResolver` inherits verified UTC periods and up to 10 `product_ids` from authorized parent workflows with explicit-override precedence |
+| Adaptive user interfaces | `compose_workspace_contract()` builds `v2.0` layouts rendered by 24 allowlisted `component_type` keys and 14 React + Recharts components |
+
 ---
 
 ## D. Application Experience
@@ -240,6 +256,7 @@ Wayfold enforces defense-in-depth across authentication, authorization, database
   - Production requires `RUNTIME_DATABASE_URL` connected as `wayfold_runtime` (`LOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOBYPASSRLS`, `NOREPLICATION`) with append-only `audit_logs` (`SELECT`/`INSERT` only).
 - **AI, Input & Export Safeguards:** `DISALLOWED_OBJECTIVE_PATTERNS` blocks destructive/escalation/credential probes before calling Gemini; `generate_report` requires human approval and `(organization_id, idempotency_key)` uniqueness; `sanitize_csv_cell()` neutralizes CSV formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
 - **Transport & Production Guards (`config.py`, `middleware/security.py`):** Bounded request bodies (`1 MiB`), sliding-window rate limiting (`120` general / `30` sensitive requests per `60s`), strict `CORS_ORIGINS` (wildcards rejected), secret log redaction, and mandatory production guards (`ENABLE_DOCS=false`, `ENABLE_DEMO_FAILURE_INJECTION=false`).
+- **Disabled Supabase Data API (`WF-12`):** PostgREST, GraphQL, and direct RPC endpoints are disabled at the Supabase project gateway (anonymous REST/GraphQL/RPC probes return HTTP `503` while Supabase Auth and FastAPI direct PostgreSQL connectivity remain `200`; authenticated direct Data API probes remain pending manual evaluator verification).
 
 ### Verified Evaluator RBAC Comparison
 
@@ -263,10 +280,12 @@ Authoritative synthetic benchmark evidence is committed in [docs/benchmarks/impa
 - **Aggregate Interaction Count (3 comparable scenarios):** **19 → 11 (`42.11%` reduction)**
 - **Comparable Outcome Equivalence:** **3/3** comparable scenarios matched (`11/11` individual checked invariants across Scenarios 2, 3, and 4: `4 + 4 + 3`). Across all 6 entries in the bundle (adding Scenario 1 capability expansion `3`, Scenario 5 recovery `4`, and Planner microbenchmark `3`), **21** individual invariants are listed (`Scenario 1` has `matched: null` at scenario level because `comparable_to_manual: false`).
 - **Capability-Expansion Scenario (`scenario_1_failure_investigation`):** Marked `comparable_to_manual: false` because the manual UI has no automated failure-reason and affected-customer correlation (`3` intent interactions).
-- **Controlled Recovery (`scenario_5_controlled_recovery`):** `2` retry attempts, `1` recovered run, `0` duplicate mutations, `verification_status="passed"`, `13.0 ms` recovery execution (`43.282 ms` end-to-end with zero-delay sleep on local SQLite).
-- **Planner Microbenchmark:** `100` measured runs (`warmup_excluded=true`, excluding `5` warm-up runs), **median `0.1294 ms`**, **p95 `0.1785 ms`**.
+- **Controlled Recovery (`scenario_5_controlled_recovery`):** `2` retry attempts, `1` recovered run, `0` duplicate mutations, `verification_status="passed"`, `13.0 ms` recovery execution (`43.282 ms` end-to-end with zero-delay sleep on local SQLite). *Note: Scenario 5 executes a read-only `FAILURE_INVESTIGATION` workflow, so its `duplicate_mutations=0` does not exercise a state-changing action. Actual state-changing mutation recovery is verified separately in an isolated PostgreSQL 16.16 integration test (`test_pg_actual_report_mutation_recovery_no_duplicate`: `REPORT_GENERATION`, `1` report committed before controlled interruption, checkpoint reused on resume, `1` total report and `0` duplicate mutations).*
+- **Planner Microbenchmark (Committed Artifact & Local Release Measurement):**
+  - Committed `impact_evidence.json`: `100` measured runs (`warmup_excluded=true`, excluding `5` warm-up runs), **median `0.1294 ms`**, **p95 `0.1785 ms`**.
+  - Release validation measurement on `4c977e0` (`8` steps, `9` edges, `200` measured iterations after `10` warm-up runs, local Python 3.13): **median `0.1681 ms`**, **p95 `0.3442 ms`**, **max `0.6356 ms`** *(local deterministic planner computation only, not end-to-end hosted workflow latency)*.
 
-> **Methodology & Limitations:** Scenarios 1–5 were measured at `n=1` on an isolated synthetic SQLite fixture (`1.0 ms` deterministic compiler fixture, not live Gemini latency). DB round-trip savings are planner estimates, and interaction reductions measure scripted discrete UI actions rather than real-world employee productivity or production-scale throughput. See [docs/benchmark-methodology.md](docs/benchmark-methodology.md) and [docs/engineering-evidence.md](docs/engineering-evidence.md).
+> **Methodology & Limitations:** Scenarios 1–5 were measured at `n=1` on an isolated synthetic SQLite fixture (`1.0 ms` deterministic compiler fixture, not live Gemini latency). DB round-trip savings are planner estimates, and interaction reductions measure predefined scripted traces and fixture outcomes rather than independently measured human productivity or production-scale throughput. See [docs/benchmark-methodology.md](docs/benchmark-methodology.md) and [docs/engineering-evidence.md](docs/engineering-evidence.md).
 
 ---
 
@@ -391,19 +410,22 @@ docker compose up --build
   ```bash
   ruff check . && ruff format --check . && pytest -v
   ```
-  Verified gate: **72 passed, 3 opt-in skipped** (`1904dd8`). Opt-in live Supabase + Gemini tests (`RUN_LIVE_PG_TESTS=1 RUN_LIVE_GEMINI_TESTS=1`) passed **3/3**, and `python -m scripts.runtime_security_smoke_test` passed against `wayfold_runtime`.
+  Verified on `4c977e0`: `ruff check .` passed, `ruff format --check .` (`108` files) passed, and standard isolated `pytest -v` passed (**118 passed, 8 opt-in skipped**). *(Test counts reflect verified regression cases, not line/branch code coverage percentages.)*
+- **Isolated PostgreSQL 16.16 Integration & Security (`backend/`):**
+  With `RUN_LIVE_PG_TESTS=1` against disposable local PostgreSQL 16.16 (`wayfold_runtime` + RLS + Alembic `20261202_0004`): **6 passed** (`test_live_postgres_execution.py`: 2, `test_milestone83a_postgres_closure.py`: 4, covering lease renewal/fencing, >500-row JSONB audit filtering, exact 3-product contextual inheritance, and actual `REPORT_GENERATION` mutation recovery), and `python -m scripts.runtime_security_smoke_test` **passed**.
+- **Live Gemini Compilation (`backend/`):**
+  `RUN_LIVE_GEMINI_TESTS=1 pytest tests/test_live_gemini.py` **passed** (`17.67s`) and in-memory Scenarios A–F passed in Milestone 8.3 *(note: a transient upstream Gemini `503` occurred during a Milestone 8.3A re-check)*.
 - **Frontend Static & Unit Checks (`frontend/`):**
   ```bash
   npm run typecheck && npm run lint && npm test && npm run build
   ```
-  Verified on `a96a37d` source: `tsc --noEmit` (`0` errors), `eslint .` (`0` errors, `1` pre-existing warning), Vitest (**25 passed**), and `next build` succeeded.
+  Verified on `4c977e0`: `tsc --noEmit` (`0` errors), `eslint .` (`0` errors, `2` reviewed `@next/next/no-location-assign-relative-destination` warnings), Vitest (**38 passed** across `4` test files), and `next build` succeeded.
 - **Playwright Mode A Deterministic Browser & Accessibility (`frontend/`):**
   ```bash
   npm run test:e2e -- --project=chromium --grep-invert "@live|@benchmark"
   ```
-  Verified on `a96a37d` source: **35 desktop (`chromium`) passed**, **35 mobile (`mobile-chromium`) passed**, and **10/10 repeated** keyboard-shortcut regression runs (`--repeat-each=10 --retries=0`) passed. *(Locally on 11-core Windows, the 35-test Mode A runs were executed in 2 clean batches to stay within `e2e_test_server.py`'s `200/60s` sensitive rate limit; GitHub Actions runs all 35 in a single job.)*
-- **Playwright Mode B Live Integration (`frontend/`):** `npm run test:e2e:live` (`E2E_LIVE=1`) — **7 passed** (`52e0ad3`).
-- **CI Workflow:** [.github/workflows/ci.yml](.github/workflows/ci.yml) defines `backend`, `frontend`, and `e2e` jobs on `push`/`pull_request` to `main`. *(CI status for commit `a96a37d` could not be queried from this CLI environment and requires manual verification in GitHub Actions.)*
+  Verified on `4c977e0`: **35/35 Desktop Chromium** passed (`23/23` + `12/12` in 2 clean batches to stay under the E2E test-server per-minute rate limit) and **35/35 Mobile Chromium** passed (`23/23` + `11/12` in batches, with `milestone6-context.spec.ts` passing `1/1` on standalone rerun).
+- **CI & Production Acceptance (`main` at `4c977e0`):** GitHub Actions CI ([ci.yml](.github/workflows/ci.yml)) is **owner-confirmed green**, and **21/21** production acceptance checks passed on the hosted Vercel + Render + Supabase deployment.
 
 ---
 
@@ -435,15 +457,18 @@ Full walkthrough: [docs/evaluator-guide.md](docs/evaluator-guide.md).
 
 **Current Limitations:**
 - Operates on a synthetic enterprise commerce dataset with no live external payment gateway integrations.
-- Supports a finite allowlist of **17 registered action handlers** (`16` primary + `1` internal fallback) across **15 executable intents**, rather than arbitrary website automation.
-- Depends on external Google Gemini API availability and regional eligibility.
-- Free-tier cold starts, Oregon↔Mumbai cross-region latency, and Supabase Session Pooler connection limits apply.
-- Benchmark evidence reflects controlled synthetic fixtures; no production-scale load testing or formal security certification has been performed.
+- Supports a finite allowlist of **17 registered action handlers** (`16` primary + `1` internal fallback) across **15 executable intents**, rather than arbitrary third-party website automation.
+- Depends on external Google Gemini API availability and regional eligibility (transient upstream `503` responses can occur).
+- Render free-tier cold starts (~30–60s), Oregon↔Mumbai cross-region latency, and Supabase Session Pooler connection limits apply.
+- Benchmark evidence reflects controlled synthetic fixtures; no production-scale load testing or formal security certification/penetration test has been performed.
+- `WorkflowOptimizer` performs scoped local deterministic deduplication rather than guaranteeing globally shortest-path scheduling.
+- Cross-browser E2E validation focused on Desktop and Mobile Chromium (`chromium` / `mobile-chromium` CI targets); Firefox/WebKit runs experienced parallel-worker contention and were not re-executed individually.
+- Authenticated direct Supabase Data API (`ADMIN`/`VIEWER`) probes remain pending manual token verification (anonymous REST/GraphQL/RPC probes confirmed HTTP `503`).
 
 **Future Opportunities:**
 - Co-locating backend and database in a single cloud region to eliminate cross-region RTT.
-- Expanding the registered action catalog to additional operational domains.
-- Multi-worker background execution queues and larger-scale workload benchmarking.
+- Production-scale observability and workload load validation.
+- Expanding the registered action catalog to additional enterprise domains and integrations.
 
 ---
 

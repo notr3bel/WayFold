@@ -69,3 +69,12 @@ This guide helps hackathon evaluators verify **Wayfold Operations OS** against t
 - **Intelligence Studio (`/intelligence`):** Explore Engine Overview, Intent Playground, Capability Explorer (17 registered handlers across 15 executable intents), and Execution & Recovery telemetry.
 - **Impact Lab (`/impact-lab`):** Inspect the reproducible benchmark evidence (`impact-20261203T111439Z`) alongside separated live tenant telemetry.
 - **Workflows (`/workflows`) & Audit Trail (`/audit-trail`):** Restore completed workspaces without re-execution and inspect append-only audit logs.
+
+---
+
+## 4. Known Limitations
+
+- **Synthetic Data:** All commerce, transaction, and benchmark figures use synthetic records; no live payment gateways are connected.
+- **Free-Tier Cold Starts & Cross-Region RTT:** Render free-tier wakes in ~30–60s; uncached API calls reflect Oregon↔Mumbai RTT.
+- **External AI Availability:** Intent compilation relies on Google Gemini (`gemini-flash-lite-latest`), which can occasionally experience transient `503` availability errors.
+- **Disabled Direct Data API:** Supabase PostgREST/GraphQL/RPC endpoints are disabled (`503`); all application data flows through FastAPI + `wayfold_runtime` + RLS.

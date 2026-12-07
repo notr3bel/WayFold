@@ -1,6 +1,6 @@
 # Wayfold External Deployment Guide (Render + Vercel + Supabase)
 
-This guide covers deploying **Wayfold** (verified commit `52e0ad3`) using Vercel (`https://wayfold-sable.vercel.app`), Render **Oregon (US West)** (`https://wayfold-backend-us.onrender.com`), existing hosted Supabase (Mumbai `ap-south-1` PostgreSQL + Auth), and Google Gemini.
+This guide covers deploying **Wayfold** (verified `main` commit `4c977e0`, target release `v1.0.0`) using Vercel (`https://wayfold-sable.vercel.app`), Render **Oregon (US West)** (`https://wayfold-backend-us.onrender.com`), existing hosted Supabase (Mumbai `ap-south-1` PostgreSQL + Auth), and Google Gemini.
 
 > **Security Note:** Use placeholder values only. Never commit `.env` files, API keys, JWT secrets, or database passwords.
 
@@ -26,8 +26,8 @@ Browser (HTTPS)
 
 ## 2. Prerequisites
 
-1. GitHub repository at `https://github.com/notr3bel/WayFold.git` (latest verified `main` commit `52e0ad3`, release candidate tag `v1.0.0-rc.1`).
-2. Existing Supabase project configured per [docs/SUPABASE_SETUP.md](SUPABASE_SETUP.md):
+1. GitHub repository at `https://github.com/notr3bel/WayFold.git` (latest verified `main` commit `4c977e0`, release candidate tag `v1.0.0-rc.1`).
+2. Existing Supabase project configured per [docs/SUPABASE_SETUP.md](SUPABASE_SETUP.md) with the **Supabase Data API disabled** (anonymous REST/GraphQL/RPC return `503`; Auth and FastAPI direct PostgreSQL remain `200`):
    - Alembic migrations applied at head (`20261202_0004`).
    - `backend/scripts/rls_policies.sql` and `backend/scripts/runtime_role.sql` applied.
    - Least-privilege `wayfold_runtime` PostgreSQL role provisioned.
