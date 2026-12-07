@@ -443,13 +443,26 @@ async def test_scenario_e_authorization_denial_and_cross_tenant_isolation(
     )
     wf_id = plan_resp.json()["plan"]["workflow_id"]
 
-    # VIEWER cannot execute failure investigation plan
+    # VIEWER cannot access or execute another user's workflow (horizontal isolation)
     denied = await client.post(f"/api/v1/workflows/{wf_id}/execute", headers=viewer_headers)
-    assert denied.status_code == 403
+    assert denied.status_code == 404
 
     # Cross-tenant ADMIN cannot see or execute Org A workflow
     cross_exec = await client.post(f"/api/v1/workflows/{wf_id}/execute", headers=other_headers)
     assert cross_exec.status_code == 404
+
+    # If a user's role is downgraded after planning their own workflow, execution is denied with 403 + audit log
+    from uuid import UUID
+
+    from app.models.operations import WorkflowRun
+
+    own_wf = await db_session.get(WorkflowRun, UUID(wf_id))
+    assert own_wf is not None
+    own_wf.initiated_by = seed["viewer_id"]  # type: ignore[assignment]
+    await db_session.commit()
+
+    role_denied = await client.post(f"/api/v1/workflows/{wf_id}/execute", headers=viewer_headers)
+    assert role_denied.status_code == 403
 
     audit_denied = int(
         (

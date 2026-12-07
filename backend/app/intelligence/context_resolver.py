@@ -30,8 +30,14 @@ _CONTEXTUAL_PERIOD_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CARDINAL_WORD_RE = r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten)"
+
 _CONTEXTUAL_PRODUCTS_RE = re.compile(
-    r"\b(?:these|those|the\s+same)\s+products\b",
+    rf"\b(?:"
+    rf"(?:these|those)\s+(?:exact\s+)?(?:same\s+)?(?:{_CARDINAL_WORD_RE}\s+)?products"
+    rf"|(?:the\s+)?(?:exact\s+)?same\s+(?:{_CARDINAL_WORD_RE}\s+)?products"
+    rf"|the\s+exact\s+(?:{_CARDINAL_WORD_RE}\s+)?products"
+    rf")\b",
     re.IGNORECASE,
 )
 
@@ -191,20 +197,37 @@ def apply_source_context(
             )
         )
 
-    # 3. Contextual product reference ("these products" / "those products")
-    has_explicit_product_query = bool(compiled_raw and compiled_raw.product_query)
+    # 3. Contextual product reference (e.g., "these products", "these exact same three products")
+    raw_product_query = (
+        compiled_raw.product_query.strip()
+        if compiled_raw is not None and compiled_raw.product_query
+        else ""
+    )
+    has_explicit_product_query = bool(
+        raw_product_query and not _CONTEXTUAL_PRODUCTS_RE.search(raw_product_query)
+    )
     if _CONTEXTUAL_PRODUCTS_RE.search(objective) and not has_explicit_product_query:
         if source_context is None or not source_context.product_ids:
             return (
                 NormalizationResult(
                     status="unsupported",
                     unsupported_capabilities=[
-                        "No verified product comparison set is available in the source context to resolve 'these products'."
+                        "No verified product comparison set is available in the source context to resolve contextual product references."
                     ],
                 ),
                 [],
             )
-        if intent.intent_type in (IntentType.PRODUCT_COMPARISON, IntentType.PRODUCT_RANKING):
+        has_product_target = intent.intent_type in (
+            IntentType.PRODUCT_COMPARISON,
+            IntentType.PRODUCT_RANKING,
+        ) or (
+            intent.intent_type == IntentType.COMPOUND_ANALYSIS
+            and any(
+                sub in (IntentType.PRODUCT_COMPARISON, IntentType.PRODUCT_RANKING)
+                for sub in intent.sub_intents
+            )
+        )
+        if has_product_target:
             inherited_uuids = [
                 UUID(pid) for pid in source_context.product_ids[:_MAX_INHERITED_PRODUCTS]
             ]

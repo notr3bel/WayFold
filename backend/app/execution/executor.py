@@ -141,6 +141,8 @@ class WorkflowExecutor:
         run = (await self.session.execute(stmt)).scalar_one_or_none()
         if run is None or run.plan_json is None:
             raise NotFoundError("Workflow plan")
+        if ctx.role == OrgRole.VIEWER and run.initiated_by != ctx.user_id:
+            raise NotFoundError("Workflow plan")
         return run
 
     async def _audit(

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from uuid import UUID
 
 from app.execution.context import ActionExecutionContext, parse_iso_datetime
 from app.models.commerce import Customer
@@ -22,6 +23,43 @@ class VerificationOutcome:
     passed: bool
     notes: list[str]
     failure_reason: str | None = None
+
+
+def _verify_scoped_product_ids(
+    raw_expected: object,
+    returned_ids: list[UUID],
+    missing_ids: list[UUID],
+    label: str,
+    notes: list[str],
+) -> VerificationOutcome | None:
+    """Ensure scoped product results preserve the exact inherited product_id set."""
+    if not isinstance(raw_expected, list) or not raw_expected:
+        return None
+    try:
+        expected_set = {UUID(str(pid)) for pid in raw_expected}
+    except (ValueError, TypeError):
+        return VerificationOutcome(
+            False, notes, "Invalid expected product_ids parameter during verification."
+        )
+    returned_set = set(returned_ids)
+    if len(returned_ids) != len(returned_set):
+        return VerificationOutcome(
+            False, notes, f"Duplicate product IDs detected in scoped {label} result."
+        )
+    if not returned_set.issubset(expected_set):
+        return VerificationOutcome(
+            False,
+            notes,
+            f"Scoped {label} result contains substituted or unexpected product ID(s).",
+        )
+    unaccounted = expected_set - returned_set - set(missing_ids)
+    if unaccounted:
+        return VerificationOutcome(
+            False,
+            notes,
+            f"Scoped {label} result silently omitted expected product ID(s).",
+        )
+    return None
 
 
 async def verify_action_output(
@@ -87,6 +125,16 @@ async def verify_action_output(
         notes.append(f"Verified tenant ownership for {len(artifact.customers)} customer(s).")
 
     elif isinstance(artifact, ProductRankingResult):
+        scoped_err = _verify_scoped_product_ids(
+            actx.parameters.get("product_ids"),
+            [item.product_id for item in artifact.items],
+            artifact.missing_product_ids,
+            "ranking",
+            notes,
+        )
+        if scoped_err is not None:
+            return scoped_err
+
         metric_attr = (
             "units_sold"
             if artifact.ranking_metric == "units_sold"
@@ -111,6 +159,15 @@ async def verify_action_output(
     elif isinstance(artifact, ProductComparisonResult):
         if artifact.compared_count != len(artifact.products):
             return VerificationOutcome(False, notes, "Compared count mismatch.")
+        scoped_err = _verify_scoped_product_ids(
+            actx.parameters.get("product_ids"),
+            [p.product_id for p in artifact.products],
+            artifact.missing_product_ids,
+            "comparison",
+            notes,
+        )
+        if scoped_err is not None:
+            return scoped_err
         notes.append(f"Verified {artifact.compared_count} compared product(s).")
 
     elif isinstance(artifact, RevenueSummaryResult):

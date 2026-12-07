@@ -252,7 +252,11 @@ class DeterministicWorkflowPlanner:
                 rank_params = {
                     **date_params,
                     "metric": (intent.ranking_metric or RankingMetric.REVENUE).value,
-                    "limit": intent.ranking_limit or 5,
+                    "limit": (
+                        len(intent.inherited_product_ids)
+                        if intent.inherited_product_ids
+                        else (intent.ranking_limit or 5)
+                    ),
                     **({"category": intent.product_category} if intent.product_category else {}),
                     **(
                         {"product_ids": [str(pid) for pid in intent.inherited_product_ids]}

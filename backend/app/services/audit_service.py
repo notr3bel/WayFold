@@ -14,7 +14,7 @@ from app.schemas.audit import (
     AuditLogSummary,
     AuditOutcome,
 )
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 SENSITIVE_METADATA_KEYS = frozenset(
@@ -120,6 +120,51 @@ class AuditService:
             dt = end_date if end_date.tzinfo else end_date.replace(tzinfo=UTC)
             filters.append(AuditLog.created_at <= dt)
 
+        if outcome is not None:
+            failure_pred = or_(
+                *(
+                    AuditLog.action.ilike(f"%{k}%")
+                    for k in ("denied", "failed", "rejected", "error", "interrupted")
+                )
+            )
+            warning_pred = and_(
+                not_(failure_pred),
+                or_(
+                    *(
+                        AuditLog.action.ilike(f"%{k}%")
+                        for k in ("retry", "fallback", "demo_fault", "partially_completed")
+                    )
+                ),
+            )
+            success_action_pred = or_(
+                *(
+                    AuditLog.action.ilike(f"%{k}%")
+                    for k in ("completed", "approved", "reused", "exported", "verified")
+                )
+            )
+            recovered_pred = AuditLog.metadata_json["recovered"].as_boolean().is_(True)
+            if outcome == "failure":
+                filters.append(failure_pred)
+            elif outcome == "warning":
+                filters.append(warning_pred)
+            elif outcome == "success":
+                filters.append(
+                    and_(
+                        not_(failure_pred),
+                        not_(warning_pred),
+                        or_(success_action_pred, recovered_pred),
+                    )
+                )
+            else:
+                filters.append(
+                    and_(
+                        not_(failure_pred),
+                        not_(warning_pred),
+                        not_(success_action_pred),
+                        not_(recovered_pred),
+                    )
+                )
+
         stmt = (
             select(AuditLog, Profile.email.label("actor_email"))
             .outerjoin(Profile, AuditLog.actor_user_id == Profile.id)
@@ -127,23 +172,11 @@ class AuditService:
             .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
         )
 
-        # Fetch bounded window; if outcome filter is specified, filter on derived outcome cleanly
-        if outcome is None:
-            total_stmt = select(func.count(AuditLog.id)).where(*filters)
-            total = int((await self.session.execute(total_stmt)).scalar_one() or 0)
-            offset = (page - 1) * page_size
-            rows = (await self.session.execute(stmt.offset(offset).limit(page_size))).all()
-            items = [self._to_item(log, actor_email) for log, actor_email in rows]
-        else:
-            rows = (await self.session.execute(stmt.limit(500))).all()
-            filtered_items = [
-                self._to_item(log, actor_email)
-                for log, actor_email in rows
-                if derive_audit_outcome(log.action, log.metadata_json) == outcome
-            ]
-            total = len(filtered_items)
-            offset = (page - 1) * page_size
-            items = filtered_items[offset : offset + page_size]
+        total_stmt = select(func.count(AuditLog.id)).where(*filters)
+        total = int((await self.session.execute(total_stmt)).scalar_one() or 0)
+        offset = (page - 1) * page_size
+        rows = (await self.session.execute(stmt.offset(offset).limit(page_size))).all()
+        items = [self._to_item(log, actor_email) for log, actor_email in rows]
 
         summary = await self._compute_summary(ctx)
         return AuditLogListResponse(
