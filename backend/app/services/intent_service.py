@@ -46,20 +46,66 @@ class ClarificationStore:
         self.max_entries = max_entries
         self.ttl_seconds = ttl_seconds
         self._entries: OrderedDict[str, ClarificationEntry] = OrderedDict()
+        self._in_flight: set[str] = set()
         self._lock = Lock()
 
     def put(self, entry: ClarificationEntry) -> str:
         token = secrets.token_urlsafe(24)
         now = time.monotonic()
         with self._lock:
-            # Prune expired
-            expired = [k for k, v in self._entries.items() if v.expires_at <= now]
+            # Prune expired entries that are not currently in flight
+            expired = [
+                k
+                for k, v in self._entries.items()
+                if v.expires_at <= now and k not in self._in_flight
+            ]
             for k in expired:
                 del self._entries[k]
             while len(self._entries) >= self.max_entries:
-                self._entries.popitem(last=False)
+                evict_key = next(
+                    (k for k in self._entries if k not in self._in_flight),
+                    None,
+                )
+                if evict_key is None:
+                    break
+                del self._entries[evict_key]
             self._entries[token] = entry
         return token
+
+    def claim_for_user(
+        self, token: str, user_id: UUID, organization_id: UUID
+    ) -> tuple[str, ClarificationEntry | None]:
+        """Atomically validate ownership/expiry and mark a token in-flight without consuming it."""
+        now = time.monotonic()
+        with self._lock:
+            entry = self._entries.get(token)
+            if entry is None:
+                return ("missing", None)
+            # Strict cross-user and cross-tenant isolation
+            if entry.user_id != user_id or entry.organization_id != organization_id:
+                return ("missing", None)
+            if token in self._in_flight:
+                return ("in_flight", None)
+            if entry.expires_at <= now:
+                del self._entries[token]
+                return ("missing", None)
+            self._in_flight.add(token)
+            return ("ok", entry)
+
+    def consume(self, token: str) -> None:
+        """Permanently consume a claimed clarification token after successful resolution."""
+        with self._lock:
+            self._in_flight.discard(token)
+            self._entries.pop(token, None)
+
+    def release_claim(self, token: str) -> None:
+        """Release an in-flight claim on failure so the caller can retry until TTL expires."""
+        now = time.monotonic()
+        with self._lock:
+            self._in_flight.discard(token)
+            entry = self._entries.get(token)
+            if entry is not None and entry.expires_at <= now:
+                del self._entries[token]
 
     def pop_for_user(
         self, token: str, user_id: UUID, organization_id: UUID
@@ -75,6 +121,7 @@ class ClarificationStore:
             # Strict cross-user and cross-tenant isolation
             if entry.user_id != user_id or entry.organization_id != organization_id:
                 return None
+            self._in_flight.discard(token)
             del self._entries[token]
             return entry
 
@@ -136,31 +183,41 @@ class IntentService:
         selected_value: str,
         correlation_id: str | None = None,
     ) -> IntentPlanResponse:
-        entry = self.clarification_store.pop_for_user(
+        status, entry = self.clarification_store.claim_for_user(
             clarification_token, ctx.user_id, ctx.organization_id
         )
-        if entry is None:
+        if status == "in_flight":
+            raise BadRequestError("Clarification is already being processed. Please wait.")
+        if status != "ok" or entry is None:
             raise BadRequestError("Clarification session expired or not found.")
 
-        norm = await self.compiler.apply_clarification(
-            entry.compiled,
-            entry.missing_field,
-            selected_value,
-            ctx.organization_id,
-        )
-        return await self._finalize_normalization(
-            ctx=ctx,
-            norm=norm,
-            original_objective=entry.original_objective,
-            compiled_raw=entry.compiled,
-            provider_calls=1,
-            provider_model=entry.provider_model,
-            compiler_latency_ms=entry.compiler_latency_ms,
-            input_tokens=entry.input_tokens,
-            output_tokens=entry.output_tokens,
-            correlation_id=correlation_id,
-            source_context=entry.source_context,
-        )
+        try:
+            norm = await self.compiler.apply_clarification(
+                entry.compiled,
+                entry.missing_field,
+                selected_value,
+                ctx.organization_id,
+            )
+            response = await self._finalize_normalization(
+                ctx=ctx,
+                norm=norm,
+                original_objective=entry.original_objective,
+                compiled_raw=entry.compiled,
+                provider_calls=1,
+                provider_model=entry.provider_model,
+                compiler_latency_ms=entry.compiler_latency_ms,
+                input_tokens=entry.input_tokens,
+                output_tokens=entry.output_tokens,
+                correlation_id=correlation_id,
+                source_context=entry.source_context,
+            )
+            await self.repo.session.commit()
+        except BaseException:
+            self.clarification_store.release_claim(clarification_token)
+            raise
+
+        self.clarification_store.consume(clarification_token)
+        return response
 
     async def _finalize_normalization(
         self,

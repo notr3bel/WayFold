@@ -319,6 +319,155 @@ describe("IntentCommandBar & WorkflowPlanPreview", () => {
     fireEvent.click(screen.getByRole("button", { name: /plan workflow/i }));
     expect(await screen.findByText(/intent compilation timed out/i)).toBeInTheDocument();
   });
+
+  it("prevents double-submit, preserves choices on recoverable clarify error, and clears stale choices on expired session", async () => {
+    vi.spyOn(intentsApi, "plan").mockResolvedValue({
+      outcome: "clarification_required",
+      message: "Clarification required",
+      plan: null,
+      unsupported_capabilities: [],
+      denied_reasons: [],
+      clarification: {
+        clarification_token: "tok_report_1234",
+        missing_field: "report_type",
+        question: "Which report would you like to generate?",
+        choices: [
+          { value: "revenue_summary", label: "Revenue Summary" },
+          { value: "gateway_health", label: "Gateway Health" },
+        ],
+        original_objective: "Generate a report",
+      },
+    });
+
+    let resolveFirstClarify!: (val: typeof SAMPLE_PLAN_RESPONSE) => void;
+    const pendingClarify = new Promise<typeof SAMPLE_PLAN_RESPONSE>((res) => {
+      resolveFirstClarify = res;
+    });
+
+    const clarifySpy = vi
+      .spyOn(intentsApi, "clarify")
+      .mockRejectedValueOnce(new Error("Temporary server error"))
+      .mockImplementationOnce(() => pendingClarify)
+      .mockRejectedValueOnce(new Error("Clarification session expired or not found."));
+
+    renderWithQuery(<IntentCommandBar />);
+
+    const input = screen.getByLabelText(/intent command bar/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Generate a report" } });
+    fireEvent.click(screen.getByRole("button", { name: /plan workflow/i }));
+
+    expect(await screen.findByText(/which report would you like to generate\?/i)).toBeInTheDocument();
+
+    // 1. Recoverable backend error preserves objective and keeps clarification choices for retry
+    fireEvent.click(screen.getByRole("button", { name: /revenue summary/i }));
+    expect(await screen.findByText(/temporary server error/i)).toBeInTheDocument();
+    expect(input.value).toBe("Generate a report");
+    expect(screen.getByRole("button", { name: /revenue summary/i })).toBeEnabled();
+
+    // 2. Retry disables choice buttons while in-flight and prevents double-click
+    const revBtn = screen.getByRole("button", { name: /revenue summary/i });
+    const gwBtn = screen.getByRole("button", { name: /gateway health/i });
+    fireEvent.click(revBtn);
+    expect(revBtn).toBeDisabled();
+    expect(gwBtn).toBeDisabled();
+    fireEvent.click(gwBtn);
+    expect(clarifySpy).toHaveBeenCalledTimes(2);
+
+    resolveFirstClarify(SAMPLE_PLAN_RESPONSE);
+    await waitFor(() => expect(screen.queryByText(/which report would you like to generate\?/i)).not.toBeInTheDocument());
+
+    // 3. Expired session clears stale choices and preserves objective for resubmission
+    fireEvent.click(screen.getByRole("button", { name: /plan workflow/i }));
+    expect(await screen.findByText(/which report would you like to generate\?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /revenue summary/i }));
+    expect(
+      await screen.findByText(/clarification session expired or not found\. submit your objective again/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /revenue summary/i })).not.toBeInTheDocument();
+    expect(input.value).toBe("Generate a report");
+  });
+
+  it("ignores stale in-flight clarification response when objective changes", async () => {
+    vi.spyOn(intentsApi, "plan").mockResolvedValue({
+      outcome: "clarification_required",
+      message: "Clarification required",
+      plan: null,
+      unsupported_capabilities: [],
+      denied_reasons: [],
+      clarification: {
+        clarification_token: "tok_stale_guard",
+        missing_field: "report_type",
+        question: "Which report would you like to generate?",
+        choices: [{ value: "revenue_summary", label: "Revenue Summary" }],
+        original_objective: "Generate a report",
+      },
+    });
+
+    let resolveStale!: (val: typeof SAMPLE_PLAN_RESPONSE) => void;
+    vi.spyOn(intentsApi, "clarify").mockImplementationOnce(
+      () =>
+        new Promise((res) => {
+          resolveStale = res;
+        })
+    );
+
+    renderWithQuery(<IntentCommandBar />);
+    const input = screen.getByLabelText(/intent command bar/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Generate a report" } });
+    fireEvent.click(screen.getByRole("button", { name: /plan workflow/i }));
+
+    expect(await screen.findByText(/which report would you like to generate\?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /revenue summary/i }));
+
+    // Edit objective while clarification is in-flight
+    fireEvent.change(input, { target: { value: "Compare payment gateways" } });
+    expect(screen.queryByText(/which report would you like to generate\?/i)).not.toBeInTheDocument();
+
+    // Resolving the stale clarify call must not resurrect the old planned workflow
+    resolveStale(SAMPLE_PLAN_RESPONSE);
+    await waitFor(() => {
+      expect(screen.queryByText(/approve plan/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it("handles clarification locking and recovery in Intelligence Studio IntentPlaygroundTab", async () => {
+    const { IntentPlaygroundTab } = await import("@/features/intelligence/intent-playground-tab");
+    vi.spyOn(intentsApi, "plan").mockResolvedValue({
+      outcome: "clarification_required",
+      message: "Clarification required",
+      plan: null,
+      unsupported_capabilities: [],
+      denied_reasons: [],
+      clarification: {
+        clarification_token: "tok_studio_1",
+        missing_field: "report_type",
+        question: "Which report would you like to generate?",
+        choices: [
+          { value: "revenue_summary", label: "Revenue Summary" },
+          { value: "gateway_health", label: "Gateway Health" },
+        ],
+        original_objective: "Generate a report",
+      },
+    });
+    vi.spyOn(intentsApi, "clarify")
+      .mockRejectedValueOnce(new Error("Temporary studio error"))
+      .mockResolvedValueOnce(SAMPLE_PLAN_RESPONSE);
+
+    renderWithQuery(<IntentPlaygroundTab />);
+    const input = screen.getByLabelText(/business objective for intent playground/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Generate a report" } });
+    fireEvent.click(screen.getByRole("button", { name: /compile & plan/i }));
+
+    expect(await screen.findByText(/which report would you like to generate\?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /gateway health/i }));
+    expect(await screen.findByText(/temporary studio error/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /gateway health/i })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /gateway health/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/which report would you like to generate\?/i)).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe("WorkflowsView", () => {

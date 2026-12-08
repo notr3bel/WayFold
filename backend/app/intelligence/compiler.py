@@ -7,6 +7,7 @@ from app.intelligence.errors import ProviderUnavailableError
 from app.intelligence.normalization import IntentNormalizer, NormalizationResult
 from app.intelligence.provider import IntentProvider, ProviderCompileResult
 from app.schemas.intent import CompiledIntent, IntentType
+from pydantic import ValidationError
 
 # Deterministic guard against obvious destructive / prompt-injection / credential probes
 DISALLOWED_OBJECTIVE_PATTERNS = (
@@ -74,16 +75,50 @@ class IntentCompiler:
         organization_id: UUID,
     ) -> NormalizationResult:
         updated_data = compiled.model_dump()
+        # Strip placeholder CLARIFICATION_REQUIRED from requested_capabilities while
+        # preserving real capabilities (including UNSUPPORTED for fail-closed handling).
+        cleaned_capabilities = [
+            cap
+            for cap in (updated_data.get("requested_capabilities") or [])
+            if cap != IntentType.CLARIFICATION_REQUIRED
+            and cap != IntentType.CLARIFICATION_REQUIRED.value
+        ]
+        updated_data["requested_capabilities"] = cleaned_capabilities
+        updated_data["clarification_field"] = None
+
         if missing_field == "ranking_metric":
             updated_data["ranking_metric"] = selected_value
             if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:
-                updated_data["intent_type"] = IntentType.PRODUCT_COMPARISON
+                if len(cleaned_capabilities) > 1:
+                    updated_data["intent_type"] = IntentType.COMPOUND_ANALYSIS
+                elif len(cleaned_capabilities) == 1:
+                    updated_data["intent_type"] = cleaned_capabilities[0]
+                else:
+                    updated_data["intent_type"] = IntentType.PRODUCT_COMPARISON
         elif missing_field == "report_type":
+            if selected_value not in ("revenue_summary", "gateway_health", "transaction_ledger"):
+                raise BadRequestError(
+                    f"Invalid report_type clarification choice: '{selected_value}'."
+                )
             updated_data["report_type"] = selected_value
+            updated_data["requested_output"] = "summary_report"
             if not updated_data.get("time_preset"):
                 updated_data["time_preset"] = "last_30_days"
             if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:
-                updated_data["intent_type"] = IntentType.REPORT_GENERATION
+                if len(cleaned_capabilities) > 1:
+                    updated_data["intent_type"] = IntentType.COMPOUND_ANALYSIS
+                    if (
+                        IntentType.REPORT_GENERATION not in cleaned_capabilities
+                        and IntentType.REPORT_GENERATION.value not in cleaned_capabilities
+                    ):
+                        cleaned_capabilities.append(IntentType.REPORT_GENERATION)
+                elif len(cleaned_capabilities) == 1 and cleaned_capabilities[0] in (
+                    IntentType.UNSUPPORTED,
+                    IntentType.UNSUPPORTED.value,
+                ):
+                    updated_data["intent_type"] = IntentType.UNSUPPORTED
+                else:
+                    updated_data["intent_type"] = IntentType.REPORT_GENERATION
         elif missing_field == "time_preset":
             updated_data["time_preset"] = selected_value
             if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:
@@ -97,14 +132,31 @@ class IntentCompiler:
                         updated_data.get("report_type") or "revenue_summary"
                     )
                     updated_data["requested_output"] = "summary_report"
+                elif len(cleaned_capabilities) > 1:
+                    updated_data["intent_type"] = IntentType.COMPOUND_ANALYSIS
+                elif len(cleaned_capabilities) == 1:
+                    updated_data["intent_type"] = cleaned_capabilities[0]
         elif missing_field == "customer_id":
             updated_data["customer_query"] = selected_value
             if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:
-                updated_data["intent_type"] = IntentType.CUSTOMER_INSPECTION
+                if len(cleaned_capabilities) > 1:
+                    updated_data["intent_type"] = IntentType.COMPOUND_ANALYSIS
+                elif len(cleaned_capabilities) == 1:
+                    updated_data["intent_type"] = cleaned_capabilities[0]
+                else:
+                    updated_data["intent_type"] = IntentType.CUSTOMER_INSPECTION
         elif missing_field == "product_id":
             updated_data["product_query"] = selected_value
             if compiled.intent_type == IntentType.CLARIFICATION_REQUIRED:
-                updated_data["intent_type"] = IntentType.PRODUCT_SEARCH
+                if len(cleaned_capabilities) > 1:
+                    updated_data["intent_type"] = IntentType.COMPOUND_ANALYSIS
+                elif len(cleaned_capabilities) == 1:
+                    updated_data["intent_type"] = cleaned_capabilities[0]
+                else:
+                    updated_data["intent_type"] = IntentType.PRODUCT_SEARCH
 
-        revalidated = CompiledIntent.model_validate(updated_data)
+        try:
+            revalidated = CompiledIntent.model_validate(updated_data)
+        except ValidationError as exc:
+            raise BadRequestError("Invalid clarification option selected.") from exc
         return await self.normalizer.normalize(revalidated, organization_id)

@@ -335,12 +335,23 @@ class IntentNormalizer:
             key = compiled.payment_method.strip().lower()
             method = PAYMENT_METHOD_ALIASES.get(key, compiled.payment_method.strip())
 
-        sub_intents = list(dict.fromkeys(compiled.requested_capabilities))
+        sub_intents = [
+            cap
+            for cap in dict.fromkeys(compiled.requested_capabilities)
+            if cap != IntentType.CLARIFICATION_REQUIRED
+        ]
         if compiled.intent_type != IntentType.COMPOUND_ANALYSIS:
             if not sub_intents:
                 sub_intents = [compiled.intent_type]
             elif compiled.intent_type not in sub_intents:
                 sub_intents.insert(0, compiled.intent_type)
+        elif not sub_intents:
+            return NormalizationResult(
+                status="unsupported",
+                unsupported_reason=(
+                    "Unable to determine an executable workflow capability from the clarified objective."
+                ),
+            )
 
         # Canonicalize redundant sub-intents that are already satisfied by a primary capability
         if (

@@ -1092,8 +1092,15 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
         if isinstance(rev_artifact, RevenueSummaryResult)
         else int(summary_data["total_transactions"])  # type: ignore[arg-type]
     )
-    title = f"Revenue Summary ({start_date.date().isoformat()} to {end_date.date().isoformat()})"
-    serializable_summary = {
+    window_label = f"{start_date.date().isoformat()} to {end_date.date().isoformat()}"
+    title_prefixes = {
+        "revenue_summary": "Revenue Summary",
+        "gateway_health": "Gateway Health",
+        "transaction_ledger": "Transaction Ledger",
+    }
+    title = f"{title_prefixes.get(report_type, 'Revenue Summary')} ({window_label})"
+    serializable_summary: dict[str, object] = {
+        "report_type": report_type,
         "period_start": start_date.isoformat(),
         "period_end": end_date.isoformat(),
         "total_revenue_cents": int(summary_data["total_revenue_cents"]),  # type: ignore[arg-type]
@@ -1104,6 +1111,26 @@ async def handle_generate_report(actx: ActionExecutionContext) -> ReportResult:
         "by_gateway": summary_data["by_gateway"],
         "by_payment_method": summary_data["by_payment_method"],
     }
+    if report_type == "gateway_health":
+        raw_gateways = summary_data["by_gateway"]
+        gateway_health_rows = []
+        if isinstance(raw_gateways, list):
+            for gw in raw_gateways:
+                gw_total = int(gw.get("total_transactions", 0))
+                gw_ok = int(gw.get("succeeded_transactions", 0))
+                gateway_health_rows.append(
+                    {
+                        **gw,
+                        "success_rate_bps": (gw_ok * 10_000) // gw_total if gw_total > 0 else 0,
+                    }
+                )
+        serializable_summary["report_focus"] = "gateway_health"
+        serializable_summary["gateway_health"] = gateway_health_rows
+    elif report_type == "transaction_ledger":
+        ledger_rows = await repo.get_export_rows(org_id, start_date, end_date, limit=25)
+        serializable_summary["report_focus"] = "transaction_ledger"
+        serializable_summary["ledger_entries"] = ledger_rows
+        serializable_summary["ledger_entry_count"] = len(ledger_rows)
     report = Report(
         organization_id=org_id,
         created_by=actx.user_ctx.user_id,

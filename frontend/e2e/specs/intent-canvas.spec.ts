@@ -66,8 +66,39 @@ test.describe("Intent Canvas — Objective-First Authenticated Experience", () =
     await executeAndOpenWorkspace(page);
     await expect(page.getByText("Top Ranked Products")).toBeVisible();
 
-    // 2. Return to /intent and plan approval-controlled report
+    // 2. Return to /intent and verify all 3 report clarification choices, repeated-click protection & expired-session recovery
+    for (const label of ["Revenue Summary", "Gateway Health", "Transaction Ledger"]) {
+      await page.goto("/intent");
+      await planObjective(page, "Generate a report");
+      await expect(page.getByText(/Clarification Required/i)).toBeVisible();
+      await page.getByRole("button", { name: new RegExp(label, "i") }).click();
+      await expect(page.getByRole("button", { name: /Approve Plan/i })).toBeVisible();
+    }
+
+    // Expired-session recovery on /intent
+    errorMonitor.allowHttpStatus(400);
     await page.goto("/intent");
+    await planObjective(page, "Generate a report");
+    await expect(page.getByText(/Clarification Required/i)).toBeVisible();
+    await page.route("**/api/v1/intents/clarify", async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "bad_request", message: "Clarification session expired or not found." },
+        }),
+      });
+    });
+    await page.getByRole("button", { name: /Revenue Summary/i }).click();
+    await expect(page.getByText(/Clarification session expired or not found/i)).toBeVisible();
+    await expect(page.getByText(/Clarification Required/i)).toHaveCount(0);
+    await page.unroute("**/api/v1/intents/clarify");
+    await planObjective(page, "Generate a report");
+    await expect(page.getByText(/Clarification Required/i)).toBeVisible();
+    await page.getByRole("button", { name: /Gateway Health/i }).click();
+    await expect(page.getByRole("button", { name: /Approve Plan/i })).toBeVisible();
+
+    // 3. Plan direct approval-controlled report
     await planObjective(page, "Generate a revenue report for the previous calendar month.");
     await expect(page.getByRole("button", { name: /Approve Plan/i })).toBeVisible();
 

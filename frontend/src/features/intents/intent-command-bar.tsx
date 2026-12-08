@@ -60,6 +60,8 @@ export function IntentCommandBar({
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightClarifyRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const [objective, setObjective] = useState("");
   const [isPlanning, setIsPlanning] = useState(false);
@@ -74,8 +76,13 @@ export function IntentCommandBar({
 
   if (externalObjective && externalObjective.nonce !== prevExternalNonce) {
     setPrevExternalNonce(externalObjective.nonce);
+    setIsPlanning(false);
     setObjective(externalObjective.text.slice(0, MAX_OBJECTIVE_LENGTH));
     setErrorMsg(null);
+    if (result?.outcome === "clarification_required") {
+      setResult(null);
+      onPlanOutcome?.(null);
+    }
   }
 
   function focusComposer() {
@@ -88,6 +95,9 @@ export function IntentCommandBar({
 
   useEffect(() => {
     if (!externalObjective) return;
+    requestSeqRef.current += 1;
+    abortRef.current?.abort();
+    inFlightClarifyRef.current = false;
     if (isCanvas) {
       textareaRef.current?.focus();
     } else {
@@ -129,6 +139,8 @@ export function IntentCommandBar({
     }
 
     abortRef.current?.abort();
+    inFlightClarifyRef.current = false;
+    const seq = ++requestSeqRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -140,7 +152,7 @@ export function IntentCommandBar({
         controller.signal,
         activeContext?.workflowId ?? null
       );
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setResult(response);
       onPlanOutcome?.(response);
       if (response.outcome === "planned") {
@@ -148,18 +160,20 @@ export function IntentCommandBar({
         queryClient.invalidateQueries({ queryKey: ["workflows"] });
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setErrorMsg(err instanceof Error ? err.message : "Failed to plan workflow.");
     } finally {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && seq === requestSeqRef.current) {
         setIsPlanning(false);
       }
     }
   }
 
   async function handleClarify(token: string, value: string) {
-    if (isPlanning) return;
+    if (isPlanning || inFlightClarifyRef.current) return;
+    inFlightClarifyRef.current = true;
     abortRef.current?.abort();
+    const seq = ++requestSeqRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -167,7 +181,7 @@ export function IntentCommandBar({
     setErrorMsg(null);
     try {
       const response = await intentsApi.clarify(token, value, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setResult(response);
       onPlanOutcome?.(response);
       if (response.outcome === "planned") {
@@ -175,16 +189,41 @@ export function IntentCommandBar({
         queryClient.invalidateQueries({ queryKey: ["workflows"] });
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
-      setErrorMsg(err instanceof Error ? err.message : "Clarification failed.");
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+      const msg = err instanceof Error ? err.message : "Clarification failed.";
+      if (/expired|not found|already consumed/i.test(msg)) {
+        setResult(null);
+        onPlanOutcome?.(null);
+        setErrorMsg(`${msg} Submit your objective again to start a new clarification.`);
+      } else {
+        setErrorMsg(msg);
+      }
     } finally {
-      if (!controller.signal.aborted) {
+      inFlightClarifyRef.current = false;
+      if (!controller.signal.aborted && seq === requestSeqRef.current) {
         setIsPlanning(false);
       }
     }
   }
 
+  function handleObjectiveChange(nextValue: string) {
+    setObjective(nextValue);
+    if (errorMsg) setErrorMsg(null);
+    if (inFlightClarifyRef.current || result?.outcome === "clarification_required") {
+      requestSeqRef.current += 1;
+      abortRef.current?.abort();
+      inFlightClarifyRef.current = false;
+      setIsPlanning(false);
+      if (result?.outcome === "clarification_required") {
+        setResult(null);
+        onPlanOutcome?.(null);
+      }
+    }
+  }
+
   function handleClear() {
+    requestSeqRef.current += 1;
+    inFlightClarifyRef.current = false;
     abortRef.current?.abort();
     setObjective("");
     setErrorMsg(null);
@@ -247,10 +286,7 @@ export function IntentCommandBar({
                     rows={3}
                     value={objective}
                     maxLength={MAX_OBJECTIVE_LENGTH}
-                    onChange={(e) => {
-                      setObjective(e.target.value);
-                      if (errorMsg) setErrorMsg(null);
-                    }}
+                    onChange={(e) => handleObjectiveChange(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -317,10 +353,7 @@ export function IntentCommandBar({
                     ref={inputRef}
                     value={objective}
                     maxLength={MAX_OBJECTIVE_LENGTH}
-                    onChange={(e) => {
-                      setObjective(e.target.value);
-                      if (errorMsg) setErrorMsg(null);
-                    }}
+                    onChange={(e) => handleObjectiveChange(e.target.value)}
                     aria-label="Intent command bar"
                     placeholder={
                       activeContext

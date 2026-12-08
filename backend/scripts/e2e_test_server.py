@@ -117,6 +117,16 @@ class DeterministicE2EIntentProvider(IntentProvider):
                 time_preset=RelativeTimePreset.THIS_MONTH,
                 requested_output=OutputFormat.WORKSPACE_VIEW,
             )
+        elif lower.strip() == "generate a report":
+            compiled = CompiledIntent(
+                intent_type=IntentType.CLARIFICATION_REQUIRED,
+                primary_objective=objective,
+                requested_capabilities=[IntentType.CLARIFICATION_REQUIRED],
+                clarification_field="report_type",
+                report_type=None,
+                time_preset=None,
+                requested_output=OutputFormat.WORKSPACE_VIEW,
+            )
         elif "report" in lower:
             compiled = CompiledIntent(
                 intent_type=IntentType.REPORT_GENERATION,

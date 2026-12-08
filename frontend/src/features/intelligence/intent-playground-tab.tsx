@@ -36,6 +36,8 @@ const PLAYGROUND_EXAMPLES = [
 export function IntentPlaygroundTab() {
   const queryClient = useQueryClient();
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightClarifyRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const [objective, setObjective] = useState("");
   const [isPlanning, setIsPlanning] = useState(false);
@@ -57,6 +59,8 @@ export function IntentPlaygroundTab() {
     }
 
     abortRef.current?.abort();
+    inFlightClarifyRef.current = false;
+    const seq = ++requestSeqRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -64,24 +68,27 @@ export function IntentPlaygroundTab() {
     setErrorMsg(null);
     try {
       const response = await intentsApi.plan(cleaned, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setResult(response);
       setSelectedStepKey(response.plan?.steps[0]?.step_key ?? null);
       if (response.outcome === "planned") {
         queryClient.invalidateQueries({ queryKey: ["workflows"] });
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setErrorMsg(err instanceof Error ? err.message : "Failed to compile objective.");
     } finally {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && seq === requestSeqRef.current) {
         setIsPlanning(false);
       }
     }
   }
 
   async function handleClarify(token: string, value: string) {
+    if (isPlanning || inFlightClarifyRef.current) return;
+    inFlightClarifyRef.current = true;
     abortRef.current?.abort();
+    const seq = ++requestSeqRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -89,23 +96,48 @@ export function IntentPlaygroundTab() {
     setErrorMsg(null);
     try {
       const response = await intentsApi.clarify(token, value, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setResult(response);
       setSelectedStepKey(response.plan?.steps[0]?.step_key ?? null);
       if (response.outcome === "planned") {
         queryClient.invalidateQueries({ queryKey: ["workflows"] });
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
-      setErrorMsg(err instanceof Error ? err.message : "Clarification failed.");
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+      const msg = err instanceof Error ? err.message : "Clarification failed.";
+      if (/expired|not found|already consumed/i.test(msg)) {
+        setResult(null);
+        setSelectedStepKey(null);
+        setErrorMsg(`${msg} Submit your objective again to start a new clarification.`);
+      } else {
+        setErrorMsg(msg);
+      }
     } finally {
-      if (!controller.signal.aborted) {
+      inFlightClarifyRef.current = false;
+      if (!controller.signal.aborted && seq === requestSeqRef.current) {
         setIsPlanning(false);
       }
     }
   }
 
+  function handleObjectiveChange(nextValue: string) {
+    setObjective(nextValue.slice(0, MAX_OBJECTIVE_LENGTH));
+    if (errorMsg) setErrorMsg(null);
+    if (inFlightClarifyRef.current || result?.outcome === "clarification_required") {
+      requestSeqRef.current += 1;
+      abortRef.current?.abort();
+      inFlightClarifyRef.current = false;
+      setIsPlanning(false);
+      if (result?.outcome === "clarification_required") {
+        setResult(null);
+        setSelectedStepKey(null);
+      }
+    }
+  }
+
   function handleClear() {
+    requestSeqRef.current += 1;
+    inFlightClarifyRef.current = false;
     abortRef.current?.abort();
     setObjective("");
     setErrorMsg(null);
@@ -143,7 +175,7 @@ export function IntentPlaygroundTab() {
               />
               <Input
                 value={objective}
-                onChange={(e) => setObjective(e.target.value.slice(0, MAX_OBJECTIVE_LENGTH))}
+                onChange={(e) => handleObjectiveChange(e.target.value)}
                 placeholder="Enter a business objective to compile and inspect..."
                 aria-label="Business objective for Intent Playground"
                 className="pl-9 pr-14"
